@@ -4,8 +4,8 @@
 
 | Dokument | Aktuelle Version | Datei |
 |---|---|---|
-| **Gesamtanleitung (PDF, zum Lesen)** | **v1.3.0** | `Home-Lab_Roadmap_Gesamt.pdf` |
-| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.3.0** | `Home-Lab_Roadmap_Befehle.md` |
+| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.0** | `Home-Lab_Roadmap_Gesamt.pdf` |
+| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.0** | `Home-Lab_Roadmap_Befehle.md` |
 
 > **Hinweis:** Beide Dateien haben denselben Inhalt – das PDF wird aus dem Markdown erzeugt (`md2pdf.py`). Das frühere, separat gepflegte Übersichts-PDF (`Home-Lab_Roadmap.pdf`, v1.0.0) wurde zugunsten des gemeinsamen Dokuments eingestellt.
 
@@ -29,6 +29,7 @@
 |---|---|---|---|
 | v1.2.0 | Gesamt (md+pdf) | 2026-10-31 | gemeinsames Dokument: PDF aus Markdown erzeugt, altes separates Roadmap-PDF eingestellt; inhaltlich identisch mit v1.2.0-Beschlüssen |
 | v1.3.0 | Gesamt (md+pdf) | 2026-11-23 | Beschluss „kein Tailscale" (WireGuard auf UDM = einziger Remote-Zugang); Phase-1-Review: Backends bis Phase 2 auf Unraid + Firewall-Regel 2 temporär, NPM-Admin per SSH-Tunnel, CrowdSec-Log-Mount korrigiert, restic-Zugang Futro ergänzt |
+| v1.4.0 | Gesamt (md+pdf) | 2026-11-23 | Neue Phase 4: KI-Portal Homeserver (VM ki-portal in KI-VLAN 50, MCP-Gateway für Proxmox- + HA-API mit Minimalrecht-Tokens, vpn-only, Audit-Log, Freigabe für destructive Ops) |
 | v1.2.0 | Befehle (.md) | 2026-10-30 | Beschlüsse aus Alternativ-Anleitungs-Vergleich: Alt-Platten bleiben eingebaut (Migration über temp. bulk-Pool), tank-Mirror + dedizierter backup-Pool mit strikter Abfolge, sanoid/syncoid-Replikation (readonly-Schutz), USB-Platte als lokales restic-Tier, DMZ Option B (Futro in eigenem VLAN, 5-Regel-Set), TrueNAS geprüft und verworfen |
 | v1.1.0 | Befehle (.md) | 2026-10-30 | Migrationssicherheit ergänzt (SMART-Gate, Inventur, Secrets-Export, rsync-Verifikation, Rollback über Alt-Platten, 14-Tage-Beobachtung, nmap-Check) |
 | v1.0.0 | Befehle (.md) | 2026-10-30 | Initiale Version: 4 Phasen mit Befehlen und Abschlusstests |
@@ -49,3 +50,7 @@ Credential-Handling, GPU/Coral-Ausbau, 10G-Verzicht.
 Verbindlicher Beschluss: WireGuard auf der UDM Pro bleibt einziger Remote-Zugang; Tailscale wird nicht eingeführt (kein Mehrwert bei öffentlicher WAN-IP und einem Standort, Funnel würde den DMZ-Rand umgehen, fremder Control-Plane unerwünscht). Tailscale SSH kann später isoliert nachgerüstet werden; dann `100.64.0.0/10` firewall-seitig wie `<WG_NETZ>` behandeln.
 
 Phase-1-Korrekturen: (1) NPM-Proxy-Hosts `cloud.`/`vault.` zeigen bis Phase 2 auf `<UNRAID_IP>`, Firewall-Regel 2 temporär um die Backend-Ports erweitern und nach Phase 2 entfernen; (2) NPM-Admin-UI nur per SSH-Tunnel (`ssh -L 8181:127.0.0.1:81 <USER>@<FUTRO_IP>` → `http://127.0.0.1:8181`); (3) CrowdSec mountet NPM-Logs korrekt über `./npm-data/log/nginx`; (4) Futro bekommt eigenen restic-Sub-Account/-Key + Cron für das `~/edge`-Config-Backup.
+
+## v1.4.0 (2026-11-23) – Phase 4: KI-Portal Homeserver
+
+Neuer verbindlicher Beschluss H: Die externe KI (z. B. Mistral) bekommt **keinen Direktzugriff** auf Proxmox/HA — ein Portal auf eigener VM (`ki-portal`) in eigenem KI-VLAN 50 (192.168.50.0/24) vermittelt exklusiv über MCP-Tools. Dedizierte Minimalrecht-Tokens (`ai-portal@pve` mit PrivSep + Ablauf, HA Long-Lived Token eines eigenen Users), KI-VLAN firewall-seitig auf 8006/8123/53/WAN beschränkt, alles andere blockiert, Portal-UI nur per VPN (vpn-only wie Vaultwarden). Audit-Log aller KI-Aktionen, Allowlist + harte Ressourcen-Limits, Human-in-the-Loop für destructive Ops, restic-Backup der Portal-Config, Notfall = Token revoken + VM stoppen. Aufgaben: Fehlersuche/-behebung, CT/VM-Erstellung aus freigegebenen Templates, HA-Integrationen und -Automationen via API.

@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.3.0** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.0** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.3.0 (aktuell)** | 2026-11-23 | Beschluss: **KEIN Tailscale** (WireGuard auf der UDM bleibt einziger Remote-Zugang); Phase-1-Review: Backends bis Phase 2 auf Unraid (`<UNRAID_IP>`) + Firewall-Regel 2 temporär erweitern, NPM-Admin nur per SSH-Tunnel erreichbar, CrowdSec-Log-Mount korrigiert, restic-Zugang für den Futro ergänzt |
+> | **v1.4.0 (aktuell)** | 2026-11-23 | Neue Phase 4: KI-Portal Homeserver (eigene VM in KI-VLAN 50, MCP-Gateway für Proxmox-API + HA-API mit dedizierten Minimalrecht-Tokens, vpn-only Zugang, Audit-Log, Freigabe für destructive Ops) |
+> | v1.3.0 | 2026-11-23 | Beschluss: **KEIN Tailscale** (WireGuard auf der UDM bleibt einziger Remote-Zugang); Phase-1-Review: Backends bis Phase 2 auf Unraid (`<UNRAID_IP>`) + Firewall-Regel 2 temporär erweitern, NPM-Admin nur per SSH-Tunnel erreichbar, CrowdSec-Log-Mount korrigiert, restic-Zugang für den Futro ergänzt |
 > | v1.2.3 | 2026-11-01 | Migrations-Sonntag-Ergebnisse: Phase-0-Abnahme erteilt (SMART-Gate sdb via Zonentest-Kompensation 279GiB @ 84,7 MB/s fehlerfrei); restic-Initial 536,6 GiB auf Hetzner erfolgreich, Cron scharf; verbindliches Storage-Layout (Dataset-Tabelle mit Besitzern: photos/documents/cloud/media/cameras/backup); tank/cloud-Definition (Sync-Dateien, kein Archiv); Dokumenten-Struktur ulli/nadine/familie; Paperless-Philosophie A (DB-zentriert, Storage-Paths, Altdaten-Import, DB-Dump im Backup); Vaultwarden-first-Prinzip + Credential-Handling Migrationsphase; Hardware: GPU + Coral ausgebaut (Frigate-Relikte), 10G-Netzwerkkarte verworfen (Engpassanalyse), Investitionspriorität RAM/Storage; Unraid-Cron-Syntax-Warnung (kein Benutzerfeld!); SSH-Port 2002 + Key-Auth; Dashboard status-cli.sh; logrotate-Baustein für Phase 3 |
 > | v1.2.2 | 2026-10-31 |
 > | **v1.2.2 (aktuell)** | 2026-10-31 | Praxis-Erkenntnisse eingearbeitet: Inventar-Tabelle 0.0a-1 mit erfassten Seriennummern/by-IDs (WD30EFAX x2, CT1000P3SSD8, MQ01ABD100); Hetzner-Sub-Account-SSH-Key-Prozedur (Key via SFTP in ~/.ssh/authorized_keys, Sub-Account-Domain u706080-sub1.your-storagebox.de); Unraid-Hinweis /tmp=RAM (keine großen Restore-Ziele); domains/Macinabox wird nicht migriert (nur lokale Archiv-Kopie); Restore-Repeat mit Macinabox-Exclude |
@@ -137,6 +138,14 @@ tank/documents/
 - **Tailscale Funnel/Serve würde den DMZ-Rand (Futro/NPM/CrowdSec) umgehen** — bewusst nicht gewollt; öffentliche Dienste bleiben auf Port-Forward 80/443 → Futro.
 - **Fremder Control-Plane** (Login über Drittanbieter-SSO) kollidiert mit dem Ansatz „möglichst wenig Fremdes" (UDM lokal gehärtet). Self-hosted **headscale** wäre ein zusätzlicher Dienst in der DMZ und würde die Angriffsfläche der Edge-Box vergrößern.
 - **Future:** Tailscale SSH (identitätsbasiert, optional Session-Recording) kann später isoliert fürs Server-Management nachgerüstet werden — ohne Änderung am VPN-/DMZ-Design. Falls eingeführt: `100.64.0.0/10` firewall-seitig exakt wie `<WG_NETZ>` behandeln.
+
+### H. KI-Portal Homeserver (Beschluss v1.4.0, 2026-11-23)
+
+- **Ja, grundsätzlich möglich:** Proxmox (REST-API `/api2/json` + API-Tokens mit Privilege Separation) und Home Assistant (REST/WebSocket-API + Long-Lived Tokens) sind vollständig automatisierbar; MCP-Server kapseln genau solche Zugriffe.
+- **Portal statt Direktzugriff:** Die externe KI (z. B. Mistral) erhält **niemals direkten Zugriff** auf Proxmox/HA und sieht **keine Credentials**. Eine eigene VM (`ki-portal`) in einem **eigenen KI-VLAN 50 (192.168.50.0/24)** vermittelt exklusiv über kuratierte MCP-Tools (Phase 4).
+- **Minimalrechte:** Dedizierter Proxmox-User `ai-portal@pve` + API-Token (PrivSep, Ablaufdatum), Rolle z. B. `VM.Allocate/Audit/Config.*/PowerMgmt` + `Datastore.*` **nur auf Pool/Storage `bulk`/`fast`** — kein `Sys.*`, keine User-/Netzwerkverwaltung. Dedizierter HA-User + Long-Lived Token.
+- **Netzwerk-Isolation:** KI-VLAN darf nur → Proxmox TCP 8006, → HA TCP 8123, → AdGuard UDP/TCP 53, → WAN (Mistral-API, Updates). **Blockiert:** KI-VLAN → Trusted/IoT/DMZ/Management. Portal-UI nur aus `<WG_NETZ>` erreichbar (NPM `ki.<DOMAIN>` mit Access List „vpn-only", analog 1.9).
+- **Sicherheitsrails:** Audit-Log aller KI-Aktionen, Allowlist (nur freigegebene Templates, Ressourcen-Limits hart kodiert), Human-in-the-Loop (Freigabe) für destructive Ops (stop/delete/rollback), Rate-Limit, Token-Rotation, Notfall = Token revoken + VM stoppen.
 
 ---
 
@@ -1070,6 +1079,124 @@ rm -rf /tmp/drill
 - [ ] Kamera-Cleanup-Job vorhanden (`ls /etc/cron.daily/camcleanup`)
 - [ ] Doku: IP-Plan, Restore-Anleitung, USB-Stick-Verwahrungsorte in Paperless abgelegt
 - [ ] Kaltreserve-Futro: Image + Wiederinbetriebnahme-Anleitung (<30 Min) dokumentiert
+
+---
+
+## Phase 4 – KI-Portal Homeserver (externe KI mit kontrolliertem Zugriff)
+
+**Ziel:** Eigene VM auf Proxmox (`ki-portal`, `<KI_IP>` = 192.168.50.10, VLAN 50), auf der ein Portal läuft (MCP-Gateway + Chat-/Web-UI für Mistral). Die KI arbeitet über kuratierte MCP-Tools — sie hat **keinen direkten Zugriff** auf Proxmox/HA und kennt keine Credentials. Voraussetzung: Phase 2 abgeschlossen (Proxmox steht).
+
+### 4.1 Netzwerk: KI-VLAN 50 anlegen (UDM)
+
+- Networks → neues VLAN 50 „KI", Subnetz `192.168.50.0/24` (DHCP aktiv oder statisch für die VM)
+- Firewall-Regeln (ergänzend zu den 5 DMZ-Regeln aus 0.5):
+
+| # | Richtung | Regel | Zweck |
+|---|---|---|---|
+| 1 | WAN → KI-VLAN | **BLOCKIEREN** | keine eingehenden Verbindungen |
+| 2 | KI-VLAN → WAN | erlauben | Mistral-API, apt, Updates |
+| 3 | KI-VLAN → `<SRV_IP>` | erlauben TCP 8006 | Proxmox-API |
+| 4 | KI-VLAN → `<T630_IP>` | erlauben TCP 8123 | Home-Assistant-API |
+| 5 | KI-VLAN → `<FUTRO_IP>` | erlauben UDP/TCP 53 | DNS via AdGuard |
+| 6 | KI-VLAN → Trusted/IoT/DMZ/Management | **BLOCKIEREN** | kein Sprungbrett |
+| 7 | `<WG_NETZ>` → KI-VLAN TCP 443/8080 | erlauben | Portal-UI nur per VPN |
+
+- Proxmox: VM-Netzwerk auf VLAN 50 (VLAN-aware Bridge; GUI: Datacenter → Network)
+
+### 4.2 Proxmox-User + API-Token mit Minimalrechten
+
+```bash
+# Auf dem Proxmox-Host (Shell):
+pveum user add ai-portal@pve
+# Rolle "AIPortal" anlegen (GUI: Datacenter → Permissions → Roles) — NUR:
+#   VM.Allocate, VM.Audit, VM.Config.*, VM.Monitor, VM.PowerMgmt,
+#   Datastore.Allocate, Datastore.Audit, Datastore.AllocateSpace
+#   KEIN Sys.*, KEIN User.*, keine globalen Storage-/Netzwerk-Rechte
+pveum aclmod /vms -user ai-portal@pve -role AIPortal      # oder GUI: nur eigener Pool/Pfad
+# API-Token mit Privilege Separation + Ablaufdatum:
+pveum user token add ai-portal@pve portal-token --privsep 1 --expire 90d
+# Ausgabe (Token-ID + Secret) SICHER im Portal-VM hinterlegen — NIEMALS im Chat/Repo/Git!
+```
+
+### 4.3 Portal-VM anlegen (Proxmox)
+
+- **VM** (nicht LXC — Docker + MCP laufen in VM sauberer): Debian 12, 2 vCPU, 4 GB RAM, 32 GB Disk auf `fast`
+- Statische IP `<KI_IP>` = 192.168.50.10/24, Gateway `<GATEWAY_IP>`, DNS `<FUTRO_IP>`
+- SSH nur Key-Auth (wie 1.1), unattended-upgrades, Docker installieren (wie 1.2)
+
+### 4.4 MCP-Gateway + Portal-UI (Docker Compose auf ki-portal)
+
+```bash
+mkdir -p ~/ki-portal/{mcp-proxmox,mcp-ha,ui,logs}
+cat > ~/ki-portal/docker-compose.yml <<'EOF'
+services:
+  mcp-proxmox:            # MCP-Server für Proxmox-API (Community-Image oder eigenes MCP-Server-Image)
+    image: ghcr.io/<org>/proxmox-mcp:latest
+    environment:
+      - PROXMOX_HOST=https://<SRV_IP>:8006
+      - PROXMOX_TOKEN_ID=ai-portal@pve!portal-token
+      - PROXMOX_TOKEN_SECRET=${PROXMOX_TOKEN_SECRET}   # aus .env (chmod 600), nie im Repo
+      - PROXMOX_VERIFY_SSL=false                         # self-signed; besser: interne CA hinterlegen
+    volumes:
+      - ./logs:/var/log/audit
+  mcp-ha:                 # MCP-Server für Home Assistant (REST/WebSocket)
+    image: ghcr.io/<org>/home-assistant-mcp:latest
+    environment:
+      - HA_URL=http://<T630_IP>:8123
+      - HA_TOKEN=${HA_TOKEN}                             # Long-Lived Token eines dedizierten HA-Users
+    volumes:
+      - ./logs:/var/log/audit
+  portal:                 # Chat-/Web-UI für Mistral (z. B. Vibe-as-a-Service oder MCP-Gateway-UI)
+    image: <portal-image>
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      - MISTRAL_API_KEY=${MISTRAL_API_KEY}
+      - MCP_SERVERS=http://mcp-proxmox:8000,http://mcp-ha:8001
+    volumes:
+      - ./logs:/var/log/audit
+EOF
+# .env mit Secrets (chmod 600): PROXMOX_TOKEN_SECRET, HA_TOKEN, MISTRAL_API_KEY
+docker compose up -d
+# Portal-UI nur lokal gebunden -> Zugriff per SSH-Tunnel (wie 1.5):
+#   ssh -L 8080:127.0.0.1:8080 <USER>@<KI_IP>   dann http://127.0.0.1:8080
+```
+
+### 4.5 Aufgaben-Mapping (was die KI darf)
+
+| Aufgabe | Umsetzung über MCP/API | Schutz |
+|---|---|---|
+| Fehlersuche / -behebung | Proxmox: VM/CT-Status, Task-Logs, Ressourcen; HA: `/api/error_log`, `/api/states` | read-only default; Fix erst nach Freigabe |
+| Container/VM erstellen | Proxmox `POST /nodes/{node}/lxc` — nur freigegebene Templates, Pool `bulk`/`fast` | Allowlist + harte Limits im Tool (z. B. max 4 vCPU / 8 GB RAM / 50 GB Disk) |
+| HA-Integrationen | HA-Config-Flow via API bzw. Helper-Skripte; Entities über `/api/states` | nur eigene Area; keine Dashboard-Änderung ohne Freigabe |
+| HA-Automationen | `POST /api/config/automation/config/{id}` + `automation reload` (oder dediziertes Config-Volume) | Audit-Log + Freigabe vor Aktivierung |
+
+### 4.6 Expose & Zugang
+
+- NPM (auf Futro): Proxy-Host `ki.<DOMAIN>` → `http://<KI_IP>:8080` + Access List „vpn-only" (`<WG_NETZ>`), analog 1.9 — **nie öffentlich**
+- Alternativ ohne NPM direkt im VPN: `http://<KI_IP>:8080`
+
+### 4.7 Audit, Backup, Notfall
+
+```bash
+# Audit-Log (alle KI-Aktionen mit Zeitstempel) + Portal-Config ins restic-Backup (wie 1.10):
+#   Root-Crontab auf ki-portal (`sudo crontab -e`, KEIN Benutzerfeld):
+#   0 4 * * * . /etc/restic-env && restic backup ~/ki-portal --tag ki-portal-config >> /var/log/restic-ki.log 2>&1
+# Notfall (KI kompromittiert / Fehlverhalten):
+#   Proxmox: pveum user token delete ai-portal@pve portal-token   (oder GUI: User → API Tokens)
+#   HA:       HA-UI → Profil → Long-Lived Access Tokens → revoke
+#   danach:   pvesh stop <KI_VMID>   (VM stoppen)
+```
+
+### ✔ Abschlusstest Phase 4
+
+- [ ] Von ki-portal aus sind NUR 8006 (`<SRV_IP>`), 8123 (`<T630_IP>`), 53 (`<FUTRO_IP>`) und WAN erreichbar — Tests gegen Trusted/IoT/DMZ/Management schlagen fehl
+- [ ] Portal-UI von extern ohne VPN NICHT erreichbar; mit VPN erreichbar
+- [ ] Token `ai-portal@pve!portal-token` hat nur Minimalrechte (Test: User-/Pool-Änderung und fremde Pfade liefern API-403)
+- [ ] KI kann CT-Liste lesen, Test-CT aus freigegebenem Template anlegen + wieder löschen (Audit-Log zeigt beides)
+- [ ] KI kann HA-Status lesen (`/api/states`) und Test-Automation anlegen (Audit-Log + Freigabe-Flow)
+- [ ] Destructive Op (z. B. CT löschen) wird OHNE Freigabe blockiert
+- [ ] Audit-Log + Portal-Config landen im restic-Backup; Notfall-Rollback (Token revoken + VM stoppen) dokumentiert und getestet
 
 ---
 
