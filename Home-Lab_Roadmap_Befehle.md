@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.7** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.8** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.7 (aktuell)** | 2026-11-23 | 2.10: `pct restart` -> `pct reboot` korrigiert (Kommando existiert so nicht) |
+> | **v1.4.8 (aktuell)** | 2026-11-23 | 2.10: udev MODE=0666 (unpriv. LXC: host-root = nobody, sonst EACCES beim Scan); verifiziert: Symlink hostseitig OK, im CT 102 als 189,131 sichtbar |
+> | v1.4.7 | 2026-11-23 | 2.10: `pct restart` -> `pct reboot` korrigiert (Kommando existiert so nicht) |
 > | v1.4.6 | 2026-11-23 | 2.10 Schritt 2: groupadd scanner + udevadm trigger --action=add + Diagnose (udevadm test), falls Symlink fehlt |
 > | v1.4.5 | 2026-11-23 | 2.10: Hinweis ergänzt — auf pve als root ohne `sudo` arbeiten (Proxmox hat kein sudo); Host-Befehle in 2.10 ohne sudo |
 > | v1.4.4 | 2026-11-23 | 2.10: Paperless-LXC = CTID 102 eingetragen |
@@ -889,7 +890,9 @@ lsusb -v -d 04f9:0706 2>/dev/null | grep -i serial   # iSerial notieren — OPTI
 groupadd -f scanner                              # v1.4.6: Gruppe existiert auf pve sonst nicht -> Regel wuerde ins Leere laufen
 tee /etc/udev/rules.d/99-brother-ads1300.rules <<'EOF'
 # bei mehreren Brother-USB-Geraeten zusaetzlich ergaenzen: ATTRS{serial}=="<iSerial>"
-SUBSYSTEM=="usb", ATTRS{idVendor}=="04f9", ATTRS{idProduct}=="0706", MODE="0664", GROUP="scanner", SYMLINK+="brother-ads1300", ENV{libsane_matched}="yes"
+# v1.4.8: MODE 0666 statt 0664 — im unprivilegierten LXC erscheint host-root als nobody:nogroup;
+# bei 0664 kaeme beim Scan (O_RDWR) EACCES. Geraet haengt eh nur an CT 102 (cgroup+mount).
+SUBSYSTEM=="usb", ATTRS{idVendor}=="04f9", ATTRS{idProduct}=="0706", MODE="0666", SYMLINK+="brother-ads1300", ENV{libsane_matched}="yes"
 EOF
 udevadm control --reload-rules
 udevadm trigger --action=add                     # v1.4.6: explizit add-Events feuern (Default von trigger ist change)
@@ -914,6 +917,8 @@ lxc.mount.entry: /dev/brother-ads1300 dev/brother-ads1300 none bind,create=file,
 EOF
 pct reboot 102
 pct exec 102 -- ls -l /dev/brother-ads1300    # Kontrolle: Symlink im CT sichtbar
+# verifiziert (v1.4.8): im CT 102 als "crw-rw-r-- 1 nobody nogroup 189, 131" sichtbar
+# (189,131 = usbfs bus 002 dev 004); danach udev-Regel auf MODE=0666 aendern + trigger + pct reboot 102
 # Fallback, falls der Symlink-Mount im unprivileged CT nicht greift: gesamte usbfs durchreichen
 #   lxc.mount.entry: /dev/bus/usb dev/bus/usb none bind,create=dir,optional
 #   (dann ist auch nach einem Replug KEIN CT-Restart nötig; etwas weniger restriktiv)

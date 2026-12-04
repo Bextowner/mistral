@@ -141,8 +141,9 @@ def build(md_path, pdf_path):
             while i < n and lines[i].startswith('>'):
                 quote_lines.append(lines[i].lstrip('> ').rstrip())
                 i += 1
-            block = [Paragraph(md_inline(l) if l else '<br/>', quote) for l in quote_lines]
-            t = Table([[block]], colWidths=[170*mm])
+            # v1.4.8: eine Tabellen-Zeile pro Blockquote-Zeile -> Tabelle darf auf Folgeseiten umbrechen
+            block = [[Paragraph(md_inline(l) if l else '<br/>', quote)] for l in quote_lines]
+            t = Table(block, colWidths=[170*mm])
             t.setStyle(TableStyle([
                 ('BACKGROUND', (0,0), (-1,-1), LIGHT),
                 ('LINEBEFORE', (0,0), (0,-1), 2.5, ACCENT),
