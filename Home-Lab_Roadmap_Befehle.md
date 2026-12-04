@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.2** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.3** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.2 (aktuell)** | 2026-11-23 | 2.10 auf Ist-Zustand umgebaut (Paperless = Proxmox-LXC): Schritt-für-Schritt USB-Passthrough ADS-1300 (udev-Symlink, cgroup/mount.entry, brscan4 im LXC, Scan→Consume) |
+> | **v1.4.3 (aktuell)** | 2026-11-23 | 2.10: USB-ID des ADS-1300 eingetragen (VID:PID 04f9:0706, erfasst via lsusb); Serial in udev-Regel optional |
+> | v1.4.2 | 2026-11-23 | 2.10 auf Ist-Zustand umgebaut (Paperless = Proxmox-LXC): Schritt-für-Schritt USB-Passthrough ADS-1300 (udev-Symlink, cgroup/mount.entry, brscan4 im LXC, Scan→Consume) |
 > | v1.4.1 | 2026-11-23 | NEU 2.10: Scanner-Durchreichung ADS-1300 (udev-Symlink `/dev/brother-ads1300`, brscan4, Sidecar→Consume) |
 > | v1.4.0 | 2026-11-23 | Neue Phase 4: KI-Portal Homeserver (eigene VM in KI-VLAN 50, MCP-Gateway für Proxmox-API + HA-API mit dedizierten Minimalrecht-Tokens, vpn-only Zugang, Audit-Log, Freigabe für destructive Ops) |
 > | v1.3.0 | 2026-11-23 | Beschluss: **KEIN Tailscale** (WireGuard auf der UDM bleibt einziger Remote-Zugang); Phase-1-Review: Backends bis Phase 2 auf Unraid (`<UNRAID_IP>`) + Firewall-Regel 2 temporär erweitern, NPM-Admin nur per SSH-Tunnel erreichbar, CrowdSec-Log-Mount korrigiert, restic-Zugang für den Futro ergänzt |
@@ -872,15 +873,16 @@ grep -i error /var/log/restic.log | tail   # Hetzner-Backup fehlerfrei?
 #### Schritt 1 — Scanner am Proxmox-Host identifizieren
 
 ```bash
-lsusb | grep -i brother                          # -> 04f9:<PID>  (VID 04f9 = Brother) => <PID> notieren
-lsusb -v -d 04f9:<PID> 2>/dev/null | grep -i serial   # iSerial => <SERIAL> notieren
+lsusb | grep -i brother                          # -> erfasst am Host: 04f9:0706 = Brother ADS-1300 (VID 04f9, PID 0706)
+lsusb -v -d 04f9:0706 2>/dev/null | grep -i serial   # iSerial notieren — OPTIONAL (nur bei mehreren Brother-USB-Geraeten noetig)
 ```
 
 #### Schritt 2 — stabile udev-Adresse auf dem Proxmox-Host anlegen
 
 ```bash
 sudo tee /etc/udev/rules.d/99-brother-ads1300.rules <<'EOF'
-SUBSYSTEM=="usb", ATTRS{idVendor}=="04f9", ATTRS{idProduct}=="<PID>", ATTRS{serial}=="<SERIAL>", MODE="0664", GROUP="scanner", SYMLINK+="brother-ads1300", ENV{libsane_matched}="yes"
+# bei mehreren Brother-USB-Geraeten zusaetzlich ergaenzen: ATTRS{serial}=="<iSerial>"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="04f9", ATTRS{idProduct}=="0706", MODE="0664", GROUP="scanner", SYMLINK+="brother-ads1300", ENV{libsane_matched}="yes"
 EOF
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ls -l /dev/brother-ads1300                       # Symlink vorhanden? -> port-unabhaengig
@@ -915,7 +917,7 @@ pct exec <CTID> -- bash -c '
   wget -q -O /tmp/brscan4.deb <BROTHER_BRSCAN4_DEB_URL>   # support.brother.com, Modell ADS-1300, Linux (deb)
   dpkg -i --force-all /tmp/brscan4.deb
   ln -sf /usr/lib64/sane/libsane-brother*.so* /usr/lib/x86_64-linux-gnu/sane/ 2>/dev/null || true
-  brsaneconfig4 -a name=ADS1300 model=ADS-1300 usb 04f9 <PID>   # Registrierung per VID+PID: bus/dev egal
+  brsaneconfig4 -a name=ADS1300 model=ADS-1300 usb 04f9 0706   # Registrierung per VID+PID: bus/dev egal
   scanimage -L                                       # -> device `brother4:...` is a Brother ADS-1300
 '
 ```
