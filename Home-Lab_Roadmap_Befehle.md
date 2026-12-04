@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.31** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.32** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.31 (aktuell)** | 2026-11-23 | 2.10: USB-Strom! ADS-1300 braucht >=15W am USB-C (Scan ~9W); USB-A/nicht-PD reichen nicht -> scanimage haengt. Diagnose lsusb -v bMaxPower / lsusb -t / dmesg over-current; Fix: AC-Adapter (PAAD004) oder PD-Port/Hub; Mainboard via dmidecode ins Inventar |
+> | **v1.4.32 (aktuell)** | 2026-11-23 | Inventar: Host-Hardware erfasst (ASRock B550M-ITX/ac, Ryzen 7 5700G, 32GB); Board-USB-C ist daten-only ohne PD -> ADS-1300 braucht AC-Adapter/powered Hub (siehe 2.10) |
+> | v1.4.31 | 2026-11-23 | 2.10: USB-Strom! ADS-1300 braucht >=15W am USB-C (Scan ~9W); USB-A/nicht-PD reichen nicht -> scanimage haengt. Diagnose lsusb -v bMaxPower / lsusb -t / dmesg over-current; Fix: AC-Adapter (PAAD004) oder PD-Port/Hub; Mainboard via dmidecode ins Inventar |
 > | v1.4.30 | 2026-11-23 | 2.10: scanimage haengt -> Geraet power-cyclen (replug, usbfs-Mount macht CT-Restart unnoetig); LED gruen=bereit, orange bei Taste=brscan-skey fehlt (kosmetisch); timeout + SANE_USB_WORKAROUND=1 |
 > | v1.4.29 | 2026-11-23 | 2.10: Troubleshooting orange blinkende LED am ADS-1300 = Fehler (Stau/Deckel/ADF leer) -> scanimage haengt; LED blau = bereit |
 > | v1.4.28 | 2026-11-23 | 2.10 verifiziert: Daten auf /mnt/paperless (1000:1000), webserver healthy, 195 Dokumente sichtbar; old-appdata-Mv auf dem HOST (/bulk/documents/...) wg. unpriv. CT |
@@ -216,6 +217,9 @@ du -sh /mnt/user/* | sort -h | tee /boot/migration-doku/du-shares.txt
 | nvme0n1 | Crucial CT1000P3SSD8 (1 TB) | 2320E6D694BB | `nvme-CT1000P3SSD8_2320E6D694BB` | **fast**-Pool (VM/LXC-Disks, DBs) |
 | sdf | Toshiba MQ01ABD100 (931,5 GB, USB-Intenso-Gehäuse) | X5VBW9D3T | `wwn-0x5000039694984922` | **Externe Backup-Platte** (lokale 2. Kopie, rsync-Ziel) |
 | sda | Intenso Micro Line (3,7 GB) | 04EC7300000007E9 | `usb-Intenso_Micro_Line_04EC7300000007E9-0:0` | **Unraid-Boot-Stick** (im Server; archivieren nach Migration) |
+| Mainboard | **ASRock B550M-ITX/ac** (v1.4.32) | — | — | Host "Smartie" (Proxmox); Rear-USB-C = USB 3.2 Gen2 10Gb/s **daten-only, kein USB-PD** (max 5V/3A wenn ueberhaupt) — fuer ADS-1300 NICHT ausreichend beim Scannen -> AC-Adapter (PAAD004) oder powered Hub (siehe 2.10) |
+| CPU | AMD Ryzen 7 5700G (Radeon Graphics) | — | — | Host |
+| RAM | 32 GB DDR4 | — | — | Host |
 
 > **Hinweise:** (1) `sdX`-Namen können sich nach Reboots ändern – für `zpool create` ausschließlich die by-id-Namen verwenden. (2) Die Platzhalter `<ARRAY_HDD1_ID>`/`<ARRAY_HDD2_ID>` in Phase 3.1 sind damit aufgelöst: `ata-WDC_WD30EFAX-68JH4N0_WD-WX12D4071P2X` und `ata-WDC_WD30EFAX-68JH4N1_WD-WX92D91FJ49T`. (3) Nach dem Anschluss der dritten HDD und der 250-GB-SSD: Seriennummern hier nachtragen (Befehl: `ls -l /dev/disk/by-id/ | grep -v part`). (4) Der Passphrase-Stick "restic-key2" (Micro Line 3,7 GB – Seriennummer beim nächsten Einstecken erfassen) trägt die Restic-Passphrase; Verwahrung getrennt von "restic-key1" (14,7 GB Silicon-Power).
 
