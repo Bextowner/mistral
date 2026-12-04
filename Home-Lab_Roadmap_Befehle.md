@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.40** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.41** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.40 (aktuell)** | 2026-11-23 | 2.10 SICHERHEIT: DC-Eingang des ADS-1300 NUR 5V — 19V-Netzteil NICHT anschliessen, zerstoert das Geraet sofort (Brother: nur SA-AD-001/passendes 5V/3A-Netzteil). Gilt ab v1.4.39-Root-Cause (5W-PSU zu schwach fürs Scannen) — Details in 2.10 |
+> | **v1.4.41 (aktuell)** | 2026-11-23 | 2.10 Schritt 7 konkretisiert: brscan-skey-0.3.1-2.amd64.deb (dlf006652) im CT 102 installieren, scantofile.sh -> scan.sh umbiegen, systemd-Service fuer Autostart; Taste 1 am ADS-1300 startet dann Scan -> Consume — Details in Schritt 7 |
+> | v1.4.40 | 2026-11-23 | 2.10 SICHERHEIT: DC-Eingang des ADS-1300 NUR 5V — 19V-Netzteil NICHT anschliessen, zerstoert das Geraet sofort (Brother: nur SA-AD-001/passendes 5V/3A-Netzteil). Gilt ab v1.4.39-Root-Cause (5W-PSU zu schwach fürs Scannen) — Details in 2.10 |
 > | v1.4.39 | 2026-11-23 | 2.10 ROOT CAUSE: gefundenes Netzteil nur 5V/1A=5W — Scannen braucht ~9W DC (Brother-Spec 5V/3A=15W), Ready (4W) ging -> Enumerierung ok, Scan haengt (rc=124). Fix: SA-AD-001 aus LK-1001CEU (5V/3A) am DC-Jack ODER USB-C-PD-Hub mit 5V/3A-Downstream; danach Power-Cycle + Scan-Test — Details in 2.10 |
 > | v1.4.38 | 2026-11-23 | 2.10: Minimal-Scan (PNM) auch rc=124 -> nicht PDF/300dpi; Scan-Taste 1 -> orange LED (Scan-to-PC schlaegt fehl). Naechstes: pkill scanimage, PSU-Label pruefen (5V/3A?), bMaxPower, komplettes Power-Cycle (DC+USB), Vorlage im ADF, dmesg -w WAEHREND des Scans (Device-Reset/over-current?) — Details in 2.10 |
 > | v1.4.37 | 2026-11-23 | 2.10: USB-2.0-A-Port (usb 1-4, high-speed, KEIN error -71) -> sauber enumeriert 0706, Symlink da, brother4:bus1;dev4 erkannt — Scan aber weiterhin rc=124. Naechstes: haengende scanimage-Prozesse killen, komplettes Power-Cycle (DC+USB), Vorlage im ADF, LED gruen pruefen, Minimal-Scan (PNM) zuerst, dmesg -w waehrend Scan — Details in 2.10 |
@@ -1071,9 +1072,43 @@ pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Pap
 #### Schritt 7 — optional: Scan-Taste am Gerät (brscan-skey) oder manueller Trigger
 
 ```bash
-# Hardware-Scan-Taste des ADS-1300 im LXC: brscan-skey installieren (ebenfalls support.brother.com)
-# dann: brscan-skey startet bei Tastendruck /usr/local/Brother/sane/script oder eigenes Skript -> scan.sh
-# alternativ manuell/Cron: pct exec 102 -- /usr/local/bin/scan.sh
+# v1.4.41: brscan-skey im CT 102 — Scan-Taste 1 am ADS-1300 fuehrt dann scan.sh aus
+# 1) deb installieren (URL-Muster wie brscan4; Fallback = pub/packages):
+cat > /tmp/install-skey.sh <<'EOS'
+#!/bin/bash
+wget -q -O /tmp/brscan-skey.deb https://download.brother.com/welcome/dlf006652/brscan-skey-0.3.1-2.amd64.deb \
+ || wget -q -O /tmp/brscan-skey.deb https://download.brother.com/pub/com/linux/linux/packages/brscan-skey-0.2.4-1.amd64.deb
+dpkg -i --force-all /tmp/brscan-skey.deb
+EOS
+pct push 102 /tmp/install-skey.sh /tmp/install-skey.sh
+pct exec 102 -- bash /tmp/install-skey.sh
+# 2) Taste auf unser scan.sh umbiegen (scantofile-Skript sichern + ersetzen):
+cat > /tmp/scantofile.sh <<'EOS'
+#!/bin/sh
+exec /usr/local/bin/scan.sh
+EOS
+pct push 102 /tmp/scantofile.sh /tmp/scantofile.sh
+pct exec 102 -- bash -c 'cp -a /opt/brother/scanner/brscan-skey/script/scantofile.sh /opt/brother/scanner/brscan-skey/script/scantofile.sh.bak 2>/dev/null; cp /tmp/scantofile.sh /opt/brother/scanner/brscan-skey/script/scantofile.sh; chmod +x /opt/brother/scanner/brscan-skey/script/scantofile.sh'
+#    falls Taste 1 nicht FILE triggert: /opt/brother/scanner/brscan-skey/brscan-skey-net-0.2.0-1.cfg anpassen (IMAGE=/OCR=/EMAIL=/FILE=)
+# 3) Daemon als systemd-Service (Autostart nach CT-Neustart):
+cat > /tmp/brscan-skey.service <<'EOS'
+[Unit]
+Description=Brother brscan-skey (Scan-Taste ADS-1300)
+After=network.target
+[Service]
+Type=simple
+ExecStart=/opt/brother/scanner/brscan-skey/brscan-skey
+Restart=always
+[Install]
+WantedBy=multi-user.target
+EOS
+pct push 102 /tmp/brscan-skey.service /etc/systemd/system/brscan-skey.service
+pct exec 102 -- systemctl daemon-reload
+pct exec 102 -- systemctl enable --now brscan-skey.service
+pct exec 102 -- systemctl status brscan-skey.service --no-pager
+pct exec 102 -- brscan-skey -l          # Geraet registriert?
+# Test: Vorlage in ADF legen, Taste 1 am Geraet druecken -> PDF landet in /mnt/paperless/consume
+# manuell/Cron weiter moeglich: pct exec 102 -- /usr/local/bin/scan.sh
 ```
 
 #### Schritt 8 — Verhalten bei Port-Wechsel / Replug
@@ -1087,6 +1122,7 @@ pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Pap
 - [ ] Host: `ls -l /dev/brother-ads1300` vorhanden; CT: `pct exec 102 -- ls -l /dev/brother-ads1300` sichtbar
 - [ ] `pct exec 102 -- scanimage -L` zeigt `brother4:... ADS-1300`
 - [ ] Test-Scan landet im Consume und wird von Paperless importiert (WebUI)
+- [ ] Scan-Taste 1 am Gerät startet Scan (brscan-skey, Schritt 7)
 - [ ] Nach Port-Wechsel + `pct reboot 102` funktioniert der Scan ohne Konfig-Änderung
 - [ ] `/etc/pve/lxc/102.conf` ist im vzdump/CT-Backup enthalten
 
