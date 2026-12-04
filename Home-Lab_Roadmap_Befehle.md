@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.13** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.14** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.13 (aktuell)** | 2026-11-23 | 2.10: ganze usbfs (/dev/bus/usb) in CT mounten (libusb enumeriert das Verzeichnis, einzelner Node reicht nicht); brsaneconfig4 nur fuer Netzwerk — USB auto-detect per VID:PID; Diagnose ergaenzt |
+> | **v1.4.14 (aktuell)** | 2026-11-23 | 2.10: Login-Hinweis — LXC-Konsole (CT-Linux-Login) vs. Paperless-WebUI (Admin); Passwort-Reset via pct exec/manage.py changepassword |
+> | v1.4.13 | 2026-11-23 | 2.10: ganze usbfs (/dev/bus/usb) in CT mounten (libusb enumeriert das Verzeichnis, einzelner Node reicht nicht); brsaneconfig4 nur fuer Netzwerk — USB auto-detect per VID:PID; Diagnose ergaenzt |
 > | v1.4.12 | 2026-11-23 | 2.10: dll.conf-Fallback ohne doppelte Quotes (Paste-Problem) |
 > | v1.4.11 | 2026-11-23 | 2.10 Schritt 5: trixie-Paketnamen korrigiert (libsane1 statt libsane/libsane-extras) + dll.conf-Fallback für brscan4 |
 > | v1.4.10 | 2026-11-23 | 2.10 Schritt 5: Skript via pct push statt pct exec bash -c (offene Quote beim Pasten) |
@@ -877,6 +878,8 @@ grep -i error /var/log/restic.log | tail   # Hetzner-Backup fehlerfrei?
 ### 2.10 Scanner-Durchreichung Brother ADS-1300 (USB → Paperless) (v1.4.1, angepasst v1.4.2)
 
 **Ist-Zustand (v1.4.2):** Paperless läuft bereits als **LXC auf Proxmox** (`<SRV_IP>`); Unraid ist abgeschaltet (Alt-Platten werden später in Phase 3.4 eingehängt). Der Scanner hängt an einem USB-Port des Proxmox-Hosts. Paperless-ngx scannt nicht selbst: Der Scanner wird in den Paperless-LXC **durchgereicht**, dort scannt `scanimage` (SANE + Brother-brscan4) und schreibt das PDF direkt in das **Consume-Verzeichnis** — Paperless importiert automatisch (Philosophie A).
+
+> **Login-Hinweis (v1.4.14):** Zwei verschiedene Logins! (1) LXC-Konsole `pct console 102` = **Linux-System-Login des CT** (root + CT-Passwort; unbekannt/vergeben -> auf dem Host setzen: `pct set 102 --password <pw>` oder `pct exec 102 -- passwd`). (2) Paperless-WebUI (`http://<CT_IP>:8000`) = **Paperless-Admin** (Username oder E-Mail + Passwort; vergessen -> im CT: `pct exec 102 -- python3 /usr/src/paperless/src/manage.py changepassword <user>`, bei Docker im LXC: `pct exec 102 -- docker exec -it <paperless-ctr> python3 manage.py changepassword <user>`). Arbeiten am CT gehen ganz ohne Konsolen-Login vom Host per `pct exec 102 -- …`.
 
 **Port-Wechsel (Kernproblem):** `/dev/bus/usb/<bus>/<dev>` ändert sich bei jedem Umstecken/Reboot. Abhilfe: **stabile udev-Adresse** `/dev/brother-ads1300` (Match auf VID:PID 04f9:0706). Nach einem Port-Wechsel nur `pct reboot 102` — sonst keine Konfig-Änderung nötig.
 
