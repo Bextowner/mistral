@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.8** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.9** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.8 (aktuell)** | 2026-11-23 | 2.10: udev MODE=0666 (unpriv. LXC: host-root = nobody, sonst EACCES beim Scan); verifiziert: Symlink hostseitig OK, im CT 102 als 189,131 sichtbar |
+> | **v1.4.9 (aktuell)** | 2026-11-23 | 2.10 Schritt 5: brscan4-deb-URL konkretisiert (dlf105200, brscan4-0.4.11-1.amd64.deb) |
+> | v1.4.8 | 2026-11-23 | 2.10: udev MODE=0666 (unpriv. LXC: host-root = nobody, sonst EACCES beim Scan); verifiziert: Symlink hostseitig OK, im CT 102 als 189,131 sichtbar |
 > | v1.4.7 | 2026-11-23 | 2.10: `pct restart` -> `pct reboot` korrigiert (Kommando existiert so nicht) |
 > | v1.4.6 | 2026-11-23 | 2.10 Schritt 2: groupadd scanner + udevadm trigger --action=add + Diagnose (udevadm test), falls Symlink fehlt |
 > | v1.4.5 | 2026-11-23 | 2.10: Hinweis ergänzt — auf pve als root ohne `sudo` arbeiten (Proxmox hat kein sudo); Host-Befehle in 2.10 ohne sudo |
@@ -929,7 +930,7 @@ pct exec 102 -- ls -l /dev/brother-ads1300    # Kontrolle: Symlink im CT sichtba
 ```bash
 pct exec 102 -- bash -c '
   apt-get update && apt-get install -y sane-utils libsane libsane-extras wget ca-certificates
-  wget -q -O /tmp/brscan4.deb <BROTHER_BRSCAN4_DEB_URL>   # support.brother.com, Modell ADS-1300, Linux (deb)
+  wget -q -O /tmp/brscan4.deb https://download.brother.com/welcome/dlf105200/brscan4-0.4.11-1.amd64.deb   # brscan4 0.4.11-1 (Ads-1300), verifiziert v1.4.9
   dpkg -i --force-all /tmp/brscan4.deb
   ln -sf /usr/lib64/sane/libsane-brother*.so* /usr/lib/x86_64-linux-gnu/sane/ 2>/dev/null || true
   brsaneconfig4 -a name=ADS1300 model=ADS-1300 usb 04f9 0706   # Registrierung per VID+PID: bus/dev egal
