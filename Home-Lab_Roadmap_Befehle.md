@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.3** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.4** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.3 (aktuell)** | 2026-11-23 | 2.10: USB-ID des ADS-1300 eingetragen (VID:PID 04f9:0706, erfasst via lsusb); Serial in udev-Regel optional |
+> | **v1.4.4 (aktuell)** | 2026-11-23 | 2.10: Paperless-LXC = CTID 102 eingetragen |
+> | v1.4.3 | 2026-11-23 | 2.10: USB-ID des ADS-1300 eingetragen (VID:PID 04f9:0706, erfasst via lsusb); Serial in udev-Regel optional |
 > | v1.4.2 | 2026-11-23 | 2.10 auf Ist-Zustand umgebaut (Paperless = Proxmox-LXC): Schritt-für-Schritt USB-Passthrough ADS-1300 (udev-Symlink, cgroup/mount.entry, brscan4 im LXC, Scan→Consume) |
 > | v1.4.1 | 2026-11-23 | NEU 2.10: Scanner-Durchreichung ADS-1300 (udev-Symlink `/dev/brother-ads1300`, brscan4, Sidecar→Consume) |
 > | v1.4.0 | 2026-11-23 | Neue Phase 4: KI-Portal Homeserver (eigene VM in KI-VLAN 50, MCP-Gateway für Proxmox-API + HA-API mit dedizierten Minimalrecht-Tokens, vpn-only Zugang, Audit-Log, Freigabe für destructive Ops) |
@@ -868,7 +869,7 @@ grep -i error /var/log/restic.log | tail   # Hetzner-Backup fehlerfrei?
 
 **Ist-Zustand (v1.4.2):** Paperless läuft bereits als **LXC auf Proxmox** (`<SRV_IP>`); Unraid ist abgeschaltet (Alt-Platten werden später in Phase 3.4 eingehängt). Der Scanner hängt an einem USB-Port des Proxmox-Hosts. Paperless-ngx scannt nicht selbst: Der Scanner wird in den Paperless-LXC **durchgereicht**, dort scannt `scanimage` (SANE + Brother-brscan4) und schreibt das PDF direkt in das **Consume-Verzeichnis** — Paperless importiert automatisch (Philosophie A).
 
-**Port-Wechsel (Kernproblem):** `/dev/bus/usb/<bus>/<dev>` ändert sich bei jedem Umstecken/Reboot. Abhilfe: **stabile udev-Adresse** `/dev/brother-ads1300` (Match auf VID/PID + Seriennummer). Nach einem Port-Wechsel nur `pct restart <CTID>` — sonst keine Konfig-Änderung nötig.
+**Port-Wechsel (Kernproblem):** `/dev/bus/usb/<bus>/<dev>` ändert sich bei jedem Umstecken/Reboot. Abhilfe: **stabile udev-Adresse** `/dev/brother-ads1300` (Match auf VID:PID 04f9:0706). Nach einem Port-Wechsel nur `pct restart 102` — sonst keine Konfig-Änderung nötig.
 
 #### Schritt 1 — Scanner am Proxmox-Host identifizieren
 
@@ -891,19 +892,19 @@ ls -l /dev/brother-ads1300                       # Symlink vorhanden? -> port-un
 #### Schritt 3 — Paperless-LXC ermitteln
 
 ```bash
-pct list                                         # CTID des Paperless-LXC => <CTID>
-grep -E '^hostname' /etc/pve/lxc/<CTID>.conf
+pct list                                         # Paperless-LXC = CTID 102 (eingetragen v1.4.4)
+grep -E '^hostname' /etc/pve/lxc/102.conf
 ```
 
 #### Schritt 4 — USB-Passthrough im CT konfigurieren (Host)
 
 ```bash
-sudo tee -a /etc/pve/lxc/<CTID>.conf <<'EOF'
+sudo tee -a /etc/pve/lxc/102.conf <<'EOF'
 lxc.cgroup2.devices.allow: c 189:* rwm
 lxc.mount.entry: /dev/brother-ads1300 dev/brother-ads1300 none bind,create=file,optional
 EOF
-pct restart <CTID>
-pct exec <CTID> -- ls -l /dev/brother-ads1300    # Kontrolle: Symlink im CT sichtbar
+pct restart 102
+pct exec 102 -- ls -l /dev/brother-ads1300    # Kontrolle: Symlink im CT sichtbar
 # Fallback, falls der Symlink-Mount im unprivileged CT nicht greift: gesamte usbfs durchreichen
 #   lxc.mount.entry: /dev/bus/usb dev/bus/usb none bind,create=dir,optional
 #   (dann ist auch nach einem Replug KEIN CT-Restart nötig; etwas weniger restriktiv)
@@ -912,7 +913,7 @@ pct exec <CTID> -- ls -l /dev/brother-ads1300    # Kontrolle: Symlink im CT sich
 #### Schritt 5 — SANE + Brother-Treiber IM LXC installieren
 
 ```bash
-pct exec <CTID> -- bash -c '
+pct exec 102 -- bash -c '
   apt-get update && apt-get install -y sane-utils libsane libsane-extras wget ca-certificates
   wget -q -O /tmp/brscan4.deb <BROTHER_BRSCAN4_DEB_URL>   # support.brother.com, Modell ADS-1300, Linux (deb)
   dpkg -i --force-all /tmp/brscan4.deb
@@ -926,17 +927,17 @@ pct exec <CTID> -- bash -c '
 
 ```bash
 # Consume-Pfad im LXC bestimmen (paperless-ngx-Default: /usr/src/paperless/consume):
-pct exec <CTID> -- ls -ld /usr/src/paperless/consume
+pct exec 102 -- ls -ld /usr/src/paperless/consume
 # Scan-Skript anlegen:
-pct exec <CTID> -- bash -c 'cat > /usr/local/bin/scan.sh <<"EOS"
+pct exec 102 -- bash -c 'cat > /usr/local/bin/scan.sh <<"EOS"
 #!/bin/bash
 DEV=$(scanimage -L 2>/dev/null | grep -o "brother4:[^ \t]*" | head -1)
 scanimage -d "$DEV" --format=pdf --mode Color --resolution 300 -o "/usr/src/paperless/consume/scan_$(date +%F_%H%M%S).pdf" && echo "OK: scan_$(date +%F_%H%M%S).pdf"
 EOS
 chmod +x /usr/local/bin/scan.sh'
 # Test-Scan:
-pct exec <CTID> -- /usr/local/bin/scan.sh
-pct exec <CTID> -- ls -lt /usr/src/paperless/consume | head   # PDF da? -> Paperless importiert (WebUI checken)
+pct exec 102 -- /usr/local/bin/scan.sh
+pct exec 102 -- ls -lt /usr/src/paperless/consume | head   # PDF da? -> Paperless importiert (WebUI checken)
 ```
 
 #### Schritt 7 — optional: Scan-Taste am Gerät (brscan-skey) oder manueller Trigger
@@ -944,22 +945,22 @@ pct exec <CTID> -- ls -lt /usr/src/paperless/consume | head   # PDF da? -> Paper
 ```bash
 # Hardware-Scan-Taste des ADS-1300 im LXC: brscan-skey installieren (ebenfalls support.brother.com)
 # dann: brscan-skey startet bei Tastendruck /usr/local/Brother/sane/script oder eigenes Skript -> scan.sh
-# alternativ manuell/Cron: pct exec <CTID> -- /usr/local/bin/scan.sh
+# alternativ manuell/Cron: pct exec 102 -- /usr/local/bin/scan.sh
 ```
 
 #### Schritt 8 — Verhalten bei Port-Wechsel / Replug
 
 - Symlink `/dev/brother-ads1300` bleibt stabil (Match auf VID/PID/Serial, nicht auf Port)
-- nach Umstecken: `pct restart <CTID>` (mount löst die neue bus/dev-Nummer beim Start auf)
-- Kontrolle: `pct exec <CTID> -- scanimage -L`
+- nach Umstecken: `pct restart 102` (mount löst die neue bus/dev-Nummer beim Start auf)
+- Kontrolle: `pct exec 102 -- scanimage -L`
 
 #### ✔ Abschlusstest Scanner (2.10)
 
-- [ ] Host: `ls -l /dev/brother-ads1300` vorhanden; CT: `pct exec <CTID> -- ls -l /dev/brother-ads1300` sichtbar
-- [ ] `pct exec <CTID> -- scanimage -L` zeigt `brother4:... ADS-1300`
+- [ ] Host: `ls -l /dev/brother-ads1300` vorhanden; CT: `pct exec 102 -- ls -l /dev/brother-ads1300` sichtbar
+- [ ] `pct exec 102 -- scanimage -L` zeigt `brother4:... ADS-1300`
 - [ ] Test-Scan landet im Consume und wird von Paperless importiert (WebUI)
-- [ ] Nach Port-Wechsel + `pct restart <CTID>` funktioniert der Scan ohne Konfig-Änderung
-- [ ] `/etc/pve/lxc/<CTID>.conf` ist im vzdump/CT-Backup enthalten
+- [ ] Nach Port-Wechsel + `pct restart 102` funktioniert der Scan ohne Konfig-Änderung
+- [ ] `/etc/pve/lxc/102.conf` ist im vzdump/CT-Backup enthalten
 
 > **Historisch (v1.4.1, nur falls Unraid temporär doch wieder laufen sollte):** Docker-Sidecar auf Unraid mit `devices: [/dev/brother-ads1300:/dev/brother-ads1300]`, gleicher udev-Symlink auf dem Unraid-Host, Scan schreibt in `/mnt/user/appdata/paperless/consume`, nach Replug `docker restart scanner`.
 

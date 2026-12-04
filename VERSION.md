@@ -4,8 +4,8 @@
 
 | Dokument | Aktuelle Version | Datei |
 |---|---|---|
-| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.3** | `Home-Lab_Roadmap_Gesamt.pdf` |
-| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.3** | `Home-Lab_Roadmap_Befehle.md` |
+| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.4** | `Home-Lab_Roadmap_Gesamt.pdf` |
+| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.4** | `Home-Lab_Roadmap_Befehle.md` |
 
 > **Hinweis:** Beide Dateien haben denselben Inhalt – das PDF wird aus dem Markdown erzeugt (`md2pdf.py`). Das frühere, separat gepflegte Übersichts-PDF (`Home-Lab_Roadmap.pdf`, v1.0.0) wurde zugunsten des gemeinsamen Dokuments eingestellt.
 
@@ -31,6 +31,7 @@
 | v1.3.0 | Gesamt (md+pdf) | 2026-11-23 | Beschluss „kein Tailscale" (WireGuard auf UDM = einziger Remote-Zugang); Phase-1-Review: Backends bis Phase 2 auf Unraid + Firewall-Regel 2 temporär, NPM-Admin per SSH-Tunnel, CrowdSec-Log-Mount korrigiert, restic-Zugang Futro ergänzt |
 | v1.4.0 | Gesamt (md+pdf) | 2026-11-23 | Neue Phase 4: KI-Portal Homeserver (VM ki-portal in KI-VLAN 50, MCP-Gateway für Proxmox- + HA-API mit Minimalrecht-Tokens, vpn-only, Audit-Log, Freigabe für destructive Ops) |
 | v1.4.1 | Gesamt (md+pdf) | 2026-11-23 | NEU 2.10: Scanner-Durchreichung Brother ADS-1300 (USB) → Paperless — udev-Symlink `/dev/brother-ads1300` (port-unabhängig), brscan4, Scan-Sidecar → Consume, LXC-Passthrough nach Phase 2 |
+| v1.4.4 | Gesamt (md+pdf) | 2026-11-23 | 2.10: Paperless-LXC CTID 102 eingetragen |
 | v1.4.3 | Gesamt (md+pdf) | 2026-11-23 | 2.10: USB-ID ADS-1300 eingetragen (04f9:0706 via lsusb); udev-Regel ohne Serial (optional bei mehreren Brother-Geraeten) |
 | v1.4.2 | Gesamt (md+pdf) | 2026-11-23 | 2.10 als Schritt-für-Schritt für Ist-Zustand umgebaut: Paperless = LXC auf Proxmox (Unraid aus); USB-Passthrough via udev-Symlink + cgroup/mount.entry im CT, brscan4 im LXC, Scan-Skript schreibt direkt ins Consume, Port-Wechsel = `pct restart <CTID>` |
 | v1.2.0 | Befehle (.md) | 2026-10-30 | Beschlüsse aus Alternativ-Anleitungs-Vergleich: Alt-Platten bleiben eingebaut (Migration über temp. bulk-Pool), tank-Mirror + dedizierter backup-Pool mit strikter Abfolge, sanoid/syncoid-Replikation (readonly-Schutz), USB-Platte als lokales restic-Tier, DMZ Option B (Futro in eigenem VLAN, 5-Regel-Set), TrueNAS geprüft und verworfen |
