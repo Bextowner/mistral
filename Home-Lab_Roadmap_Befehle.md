@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.0** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.1** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.0 (aktuell)** | 2026-11-23 | Neue Phase 4: KI-Portal Homeserver (eigene VM in KI-VLAN 50, MCP-Gateway für Proxmox-API + HA-API mit dedizierten Minimalrecht-Tokens, vpn-only Zugang, Audit-Log, Freigabe für destructive Ops) |
+> | **v1.4.1 (aktuell)** | 2026-11-23 | NEU 2.10: Scanner-Durchreichung Brother ADS-1300 (USB) → Paperless — stabile udev-Adresse `/dev/brother-ads1300` (port-unabhängig), brscan4-Treiber, Scan-Sidecar schreibt ins Consume, LXC-Passthrough nach Phase 2 |
+> | v1.4.0 | 2026-11-23 | Neue Phase 4: KI-Portal Homeserver (eigene VM in KI-VLAN 50, MCP-Gateway für Proxmox-API + HA-API mit dedizierten Minimalrecht-Tokens, vpn-only Zugang, Audit-Log, Freigabe für destructive Ops) |
 > | v1.3.0 | 2026-11-23 | Beschluss: **KEIN Tailscale** (WireGuard auf der UDM bleibt einziger Remote-Zugang); Phase-1-Review: Backends bis Phase 2 auf Unraid (`<UNRAID_IP>`) + Firewall-Regel 2 temporär erweitern, NPM-Admin nur per SSH-Tunnel erreichbar, CrowdSec-Log-Mount korrigiert, restic-Zugang für den Futro ergänzt |
 > | v1.2.3 | 2026-11-01 | Migrations-Sonntag-Ergebnisse: Phase-0-Abnahme erteilt (SMART-Gate sdb via Zonentest-Kompensation 279GiB @ 84,7 MB/s fehlerfrei); restic-Initial 536,6 GiB auf Hetzner erfolgreich, Cron scharf; verbindliches Storage-Layout (Dataset-Tabelle mit Besitzern: photos/documents/cloud/media/cameras/backup); tank/cloud-Definition (Sync-Dateien, kein Archiv); Dokumenten-Struktur ulli/nadine/familie; Paperless-Philosophie A (DB-zentriert, Storage-Paths, Altdaten-Import, DB-Dump im Backup); Vaultwarden-first-Prinzip + Credential-Handling Migrationsphase; Hardware: GPU + Coral ausgebaut (Frigate-Relikte), 10G-Netzwerkkarte verworfen (Engpassanalyse), Investitionspriorität RAM/Storage; Unraid-Cron-Syntax-Warnung (kein Benutzerfeld!); SSH-Port 2002 + Key-Auth; Dashboard status-cli.sh; logrotate-Baustein für Phase 3 |
 > | v1.2.2 | 2026-10-31 |
@@ -861,6 +862,104 @@ grep -i error /var/log/restic.log | tail   # Hetzner-Backup fehlerfrei?
 # Alle externen Dienste erreichbar? (Handy-Check / Uptime-Kuma)
 ```
 
+### 2.10 Scanner-Durchreichung Brother ADS-1300 (USB → Paperless) (v1.4.1)
+
+**Grundsatz:** Paperless-ngx scannt nicht selbst — der USB-Scanner wird an einen **Scan-Sidecar** durchgereicht, der mit `scanimage` (SANE) scannt und das PDF in das **Consume-Verzeichnis** von Paperless schreibt (Philosophie A, siehe B). Paperless importiert von dort automatisch.
+
+**Wichtig wegen wechselndem USB-Port:** `/dev/bus/usb/<bus>/<dev>` ändert sich bei jedem Umstecken/Reboot. Deshalb **stabile Geräte-Adresse per udev-Regel** (Match auf idVendor/idProduct + Seriennummer) als Symlink `/dev/brother-ads1300` — nach einem Port-Wechsel bleibt der Symlink gleich; nur der Sidecar/CT muss einmal neu gestartet werden (neue bus/dev-Nummer wird beim Start aufgelöst).
+
+#### A. Scanner identifizieren & stabil verlinken (auf dem jeweiligen Host: heute Unraid, später Proxmox)
+
+```bash
+lsusb | grep -i brother        # -> 04f9:<PID>  (VID 04f9 = Brother Industries)
+# Seriennummer des Scanners ermitteln:
+sudo udevadm info --query=all --name=$(ls -l /dev/bus/usb/*/* | awk '/189,/ {print $NF}' | head -1) 2>/dev/null | grep -E 'ID_SERIAL_SHORT|ID_SERIAL='
+# stabile Symlink-Regel anlegen (VID/PID/Serial einsetzen):
+sudo tee /etc/udev/rules.d/99-brother-ads1300.rules <<'EOF'
+SUBSYSTEM=="usb", ATTRS{idVendor}=="04f9", ATTRS{idProduct}=="<PID>", ATTRS{serial}=="<SERIAL>", MODE="0664", GROUP="scanner", SYMLINK+="brother-ads1300", ENV{libsane_matched}="yes"
+EOF
+sudo udevadm control --reload-rules && sudo udevadm trigger
+ls -l /dev/brother-ads1300     # Symlink vorhanden -> ab jetzt port-unabhaengig
+```
+
+#### B. Brother-Treiber brscan4 (ADS-1300 braucht den proprietären SANE-Backend-Treiber, nicht den freien SANE-Standard)
+
+```bash
+# Treiber von support.brother.com (Modell ADS-1300, Linux deb) laden, z. B. brscan4-0.4.x-1.amd64.deb
+sudo dpkg -i --force-all brscan4-*.amd64.deb
+sudo apt install -y sane-utils libsane libsane-extras
+# SANE-Backend verlinken (Pfad ggf. an Distribution anpassen):
+sudo ln -sf /usr/lib64/sane/libsane-brother*.so* /usr/lib/x86_64-linux-gnu/sane/
+# Scanner per VID+PID registrieren (bus/dev egal — genau das umgeht das Port-Problem):
+sudo brsaneconfig4 -a name=ADS1300 model=ADS-1300 usb 04f9 <PID>
+sudo brsaneconfig4 -q            # registrierte Geraete anzeigen
+scanimage -L                      # -> device `brother4:...' is a Brother ADS-1300
+```
+
+#### C. Scan-Sidecar — aktuell auf Unraid (Docker): USB durchreichen, Ziel = Paperless-Consume
+
+```bash
+# docker-compose Auszug — Geraet ueber den STABILEN Symlink durchreichen:
+services:
+  paperless:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    volumes:
+      - /mnt/user/appdata/paperless/consume:/usr/src/paperless/consume
+      # ... bestehende Volumes ...
+  scanner:                        # Sidecar: scannt und legt PDFs nach /consume
+    build: ./scanner              # eigenes Image mit sane + brscan4 (Dockerfile unten)
+    devices:
+      - /dev/brother-ads1300:/dev/brother-ads1300
+    volumes:
+      - /mnt/user/appdata/paperless/consume:/consume
+    restart: unless-stopped
+# NACH jedem Umstecken des Scanners auf einen anderen Port: Sidecar neu starten
+# (neue /dev/bus/usb-Nummer wird beim Start neu aufgeloest):
+docker restart scanner
+```
+
+Dockerfile Scan-Image (`./scanner/Dockerfile`):
+
+```dockerfile
+FROM debian:12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends sane-utils libsane libsane-extras ca-certificates wget \
+ && wget -q -O /tmp/brscan4.deb <BROTHER_BRSCAN4_DEB_URL> \
+ && dpkg -i --force-all /tmp/brscan4.deb \
+ && ln -sf /usr/lib64/sane/libsane-brother*.so* /usr/lib/x86_64-linux-gnu/sane/ \
+ && rm -rf /var/lib/apt/lists/*
+COPY scan.sh /usr/local/bin/scan.sh
+RUN chmod +x /usr/local/bin/scan.sh
+ENTRYPOINT ["/usr/local/bin/scan.sh"]
+```
+
+Scan-Skript (`./scanner/scan.sh`) — ADF-Scan als ein PDF in den Consume-Ordner:
+
+```bash
+#!/bin/bash
+# manueller Scan: docker exec scanner scan.sh  (oder per Cron/Taster am Geraet)
+DEV=$(scanimage -L 2>/dev/null | grep -o 'brother4:[^ `]*' | head -1)
+scanimage -d "$DEV" --format=pdf --mode Color --resolution 300 \
+  -o "/consume/scan_$(date +%F_%H%M%S).pdf" && echo "OK: /consume/scan_$(date +%F_%H%M%S).pdf"
+```
+
+#### D. Nach Phase 2: USB-Passthrough in den Proxmox-LXC (Paperless-CT)
+
+Auf dem Proxmox-Host zuerst udev-Regel wie in A (Symlink `/dev/brother-ads1300` auf dem Host), dann im CT-Config (`/etc/pve/lxc/<CTID>.conf`):
+
+```
+lxc.cgroup2.devices.allow: c 189:* rwm
+lxc.mount.entry: /dev/brother-ads1300 dev/brother-ads1300 none bind,create=file,optional
+```
+
+(189 = usbfs-Major; bei Bedarf zusaetzlich `lxc.cgroup2.devices.allow: c 189:0-255 rwm`.) Im LXC brscan4 + sane-utils installieren (wie B), Scan-Skript analog. Nach Replug des Scanners: `pct restart <CTID>`.
+
+#### E. Abschlusstest Scanner
+
+- [ ] `ls -l /dev/brother-ads1300` vorhanden; Symlink bleibt auch nach Umstecken auf einen anderen USB-Port stabil
+- [ ] `scanimage -L` im Scan-Sidecar/CT zeigt `brother4:... ADS-1300`
+- [ ] Test-Scan landet als PDF im Paperless-Consume und wird von Paperless importiert (Dokument erscheint in der WebUI)
+- [ ] Nach Replug: Sidecar/CT neu gestartet, Scan funktioniert ohne Config-Aenderung
+
 ### ✔ Abschlusstest Phase 2
 
 ```bash
@@ -874,7 +973,7 @@ pct restore 999 <BACKUP-DATEI> --storage fast   # Restore-Test in eine Test-CT (
 - [ ] vzdump-Restore in Test-CT erfolgreich
 - [ ] **rsync-Verifikation des externen Backups leer (keine Differenzen), SHA-256-Stichproben identisch (2.1)**
 - [ ] **Alte Unraid-Platten ausgebaut, beschriftet, antistatisch gelagert; Notfall-Rollback dokumentiert (2.1a)**
-- [ ] T630-Backup-Job laeuft, Dateien liegen auf dem Hauptserver
+- [ ] T630-Backup-Job laeuft, Dateien liegen auf dem Hauptserver\n- [ ] Scanner ADS-1300 durchgereicht, Test-Scan landet im Paperless-Consume (siehe 2.10)
 - [ ] Unraid stillgelegt (keine laufenden Dienste, Port-Forwards restlos entfernt)
 
 ---

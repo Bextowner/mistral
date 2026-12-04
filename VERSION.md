@@ -4,8 +4,8 @@
 
 | Dokument | Aktuelle Version | Datei |
 |---|---|---|
-| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.0** | `Home-Lab_Roadmap_Gesamt.pdf` |
-| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.0** | `Home-Lab_Roadmap_Befehle.md` |
+| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.1** | `Home-Lab_Roadmap_Gesamt.pdf` |
+| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.1** | `Home-Lab_Roadmap_Befehle.md` |
 
 > **Hinweis:** Beide Dateien haben denselben Inhalt – das PDF wird aus dem Markdown erzeugt (`md2pdf.py`). Das frühere, separat gepflegte Übersichts-PDF (`Home-Lab_Roadmap.pdf`, v1.0.0) wurde zugunsten des gemeinsamen Dokuments eingestellt.
 
@@ -30,6 +30,7 @@
 | v1.2.0 | Gesamt (md+pdf) | 2026-10-31 | gemeinsames Dokument: PDF aus Markdown erzeugt, altes separates Roadmap-PDF eingestellt; inhaltlich identisch mit v1.2.0-Beschlüssen |
 | v1.3.0 | Gesamt (md+pdf) | 2026-11-23 | Beschluss „kein Tailscale" (WireGuard auf UDM = einziger Remote-Zugang); Phase-1-Review: Backends bis Phase 2 auf Unraid + Firewall-Regel 2 temporär, NPM-Admin per SSH-Tunnel, CrowdSec-Log-Mount korrigiert, restic-Zugang Futro ergänzt |
 | v1.4.0 | Gesamt (md+pdf) | 2026-11-23 | Neue Phase 4: KI-Portal Homeserver (VM ki-portal in KI-VLAN 50, MCP-Gateway für Proxmox- + HA-API mit Minimalrecht-Tokens, vpn-only, Audit-Log, Freigabe für destructive Ops) |
+| v1.4.1 | Gesamt (md+pdf) | 2026-11-23 | NEU 2.10: Scanner-Durchreichung Brother ADS-1300 (USB) → Paperless — udev-Symlink `/dev/brother-ads1300` (port-unabhängig), brscan4, Scan-Sidecar → Consume, LXC-Passthrough nach Phase 2 |
 | v1.2.0 | Befehle (.md) | 2026-10-30 | Beschlüsse aus Alternativ-Anleitungs-Vergleich: Alt-Platten bleiben eingebaut (Migration über temp. bulk-Pool), tank-Mirror + dedizierter backup-Pool mit strikter Abfolge, sanoid/syncoid-Replikation (readonly-Schutz), USB-Platte als lokales restic-Tier, DMZ Option B (Futro in eigenem VLAN, 5-Regel-Set), TrueNAS geprüft und verworfen |
 | v1.1.0 | Befehle (.md) | 2026-10-30 | Migrationssicherheit ergänzt (SMART-Gate, Inventur, Secrets-Export, rsync-Verifikation, Rollback über Alt-Platten, 14-Tage-Beobachtung, nmap-Check) |
 | v1.0.0 | Befehle (.md) | 2026-10-30 | Initiale Version: 4 Phasen mit Befehlen und Abschlusstests |
@@ -54,3 +55,7 @@ Phase-1-Korrekturen: (1) NPM-Proxy-Hosts `cloud.`/`vault.` zeigen bis Phase 2 au
 ## v1.4.0 (2026-11-23) – Phase 4: KI-Portal Homeserver
 
 Neuer verbindlicher Beschluss H: Die externe KI (z. B. Mistral) bekommt **keinen Direktzugriff** auf Proxmox/HA — ein Portal auf eigener VM (`ki-portal`) in eigenem KI-VLAN 50 (192.168.50.0/24) vermittelt exklusiv über MCP-Tools. Dedizierte Minimalrecht-Tokens (`ai-portal@pve` mit PrivSep + Ablauf, HA Long-Lived Token eines eigenen Users), KI-VLAN firewall-seitig auf 8006/8123/53/WAN beschränkt, alles andere blockiert, Portal-UI nur per VPN (vpn-only wie Vaultwarden). Audit-Log aller KI-Aktionen, Allowlist + harte Ressourcen-Limits, Human-in-the-Loop für destructive Ops, restic-Backup der Portal-Config, Notfall = Token revoken + VM stoppen. Aufgaben: Fehlersuche/-behebung, CT/VM-Erstellung aus freigegebenen Templates, HA-Integrationen und -Automationen via API.
+
+## v1.4.1 (2026-11-23) – Scanner-Durchreichung Brother ADS-1300 (Abschnitt 2.10)
+
+USB-Scanner wird nicht direkt an Paperless-ngx gehängt (das scannt nicht selbst), sondern an einen Scan-Sidecar mit SANE + Brother-brscan4-Treiber; Scan-PDF landet im Consume-Verzeichnis. Wegen möglicher USB-Port-Wechsel: stabile udev-Adresse via VID/PID + Seriennummer (`/dev/brother-ads1300`), Scan-Container nutzt den Symlink; nach Replug einmal `docker restart scanner` (bzw. `pct restart <CTID>` nach Phase 2 mit `lxc.cgroup2.devices.allow` + `lxc.mount.entry` im Proxmox-LXC). Inkl. Dockerfile/Scan-Skript und Abschlusstest.
