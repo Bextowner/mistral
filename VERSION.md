@@ -4,8 +4,8 @@
 
 | Dokument | Aktuelle Version | Datei |
 |---|---|---|
-| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.33** | `Home-Lab_Roadmap_Gesamt.pdf` |
-| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.33** | `Home-Lab_Roadmap_Befehle.md` |
+| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.34** | `Home-Lab_Roadmap_Gesamt.pdf` |
+| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.34** | `Home-Lab_Roadmap_Befehle.md` |
 
 > **Hinweis:** Beide Dateien haben denselben Inhalt – das PDF wird aus dem Markdown erzeugt (`md2pdf.py`). Das frühere, separat gepflegte Übersichts-PDF (`Home-Lab_Roadmap.pdf`, v1.0.0) wurde zugunsten des gemeinsamen Dokuments eingestellt.
 
@@ -32,6 +32,7 @@
 | v1.4.0 | Gesamt (md+pdf) | 2026-11-23 | Neue Phase 4: KI-Portal Homeserver (VM ki-portal in KI-VLAN 50, MCP-Gateway für Proxmox- + HA-API mit Minimalrecht-Tokens, vpn-only, Audit-Log, Freigabe für destructive Ops) |
 | v1.4.1 | Gesamt (md+pdf) | 2026-11-23 | NEU 2.10: Scanner-Durchreichung Brother ADS-1300 (USB) → Paperless — udev-Symlink `/dev/brother-ads1300` (port-unabhängig), brscan4, Scan-Sidecar → Consume, LXC-Passthrough nach Phase 2 |
 | v1.4.33 | Gesamt (md+pdf) | 2026-11-23 | 2.10: Anschlüsse ADS-1300 geklärt (USB-C = Gerät: Daten + 5V/3A; USB-A = nur Host für USB-Stick; + DC-Eingang) → Daten/Strom über zwei Kabel nicht möglich (kein PD-Port am B550M-ITX/ac); Empfehlung LK-1001CEU (SA-AD-001 am DC-Eingang + C-A-Datenkabel, port-unabhängig); Alternativen PD-Hub / PCIe-USB-C-PD; PAAD004 nur Scan-to-USB ohne PC |
+| v1.4.34 | Gesamt (md+pdf) | 2026-11-23 | 2.10: LED-Deutung ADS-1300 (Brother-Handbuch): orange Fehler-LED am Ausrufezeichen bei USB-C = „USB-Strom unzureichend" (<15 W); korrekte Verkabelung: SA-AD-001 am DC-Flachstecker (nicht USB-C) + USB-C-Datenkabel gleichzeitig; Scan-to-USB-Stick mit Netzteil bestanden |
 | v1.4.32 | Gesamt (md+pdf) | 2026-11-23 | Inventar: ASRock B550M-ITX/ac + Ryzen 7 5700G + 32GB erfasst; Board-USB-C ohne PD -> Scanner braucht AC-Adapter |
 | v1.4.31 | Gesamt (md+pdf) | 2026-11-23 | 2.10: USB-Power-Diagnose ADS-1300 (>=15W noetig, Scan ~9W); Fix AC-Adapter/PD-Port; Mainboard per dmidecode ins Inventar |
 | v1.4.30 | Gesamt (md+pdf) | 2026-11-23 | 2.10: haengendes scanimage -> Power-Cycle (replug), timeout + SANE_USB_WORKAROUND=1, LED-Deutung |

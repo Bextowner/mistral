@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.33** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.34** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.33 (aktuell)** | 2026-11-23 | 2.10: ADS-1300-Anschluesse geklaert (USB-C=Gerät Daten+5V/3A, USB-A=nur Host f. Stick) -> Daten/Strom ueber 2 Kabel unmoeglich; Fix: Brother LK-1001CEU (SA-AD-001 am DC-Eingang + C-A-Kabel an USB-A) — Details in 2.10 |
+> | **v1.4.34 (aktuell)** | 2026-11-23 | 2.10: LED-Deutung ADS-1300 (Brother-Handbuch): orange Fehler-LED am Ausrufezeichen bei USB-C = "USB-Strom unzureichend" (<15W am Port). Netzteil SA-AD-001 am DC-Flachstecker (NICHT USB-C) + USB-C-Datenkabel gleichzeitig; Scan-to-Stick mit Netzteil bestanden — Details in 2.10 |
+> | v1.4.33 | 2026-11-23 | 2.10: ADS-1300-Anschluesse geklaert (USB-C=Gerät Daten+5V/3A, USB-A=nur Host f. Stick) -> Daten/Strom ueber 2 Kabel unmoeglich; Fix: Brother LK-1001CEU (SA-AD-001 am DC-Eingang + C-A-Kabel an USB-A) — Details in 2.10 |
 > | v1.4.32 | 2026-11-23 | Inventar: Host-Hardware erfasst (ASRock B550M-ITX/ac, Ryzen 7 5700G, 32GB); Board-USB-C ist daten-only ohne PD -> ADS-1300 braucht AC-Adapter/powered Hub (siehe 2.10) |
 > | v1.4.31 | 2026-11-23 | 2.10: USB-Strom! ADS-1300 braucht >=15W am USB-C (Scan ~9W); USB-A/nicht-PD reichen nicht -> scanimage haengt. Diagnose lsusb -v bMaxPower / lsusb -t / dmesg over-current; Fix: AC-Adapter (PAAD004) oder PD-Port/Hub; Mainboard via dmidecode ins Inventar |
 > | v1.4.30 | 2026-11-23 | 2.10: scanimage haengt -> Geraet power-cyclen (replug, usbfs-Mount macht CT-Restart unnoetig); LED gruen=bereit, orange bei Taste=brscan-skey fehlt (kosmetisch); timeout + SANE_USB_WORKAROUND=1 |
@@ -1051,6 +1052,7 @@ pct exec 102 -- /usr/local/bin/scan.sh
 #   Fix: AC-Adapter (Brother PAAD004 USB-C PD 30W) ODER PD-faehigen USB-C-Port (>=15W, meist Rueckseite des Boards) ODER powered USB-Hub mit PD.
 # v1.4.33: Stromversorgung ADS-1300 geklaert (Anschluesse, PD) -> siehe Blockquote-Hinweis nach dem Abschlusstest 2.10:
 #   EMPFOHLEN: Brother LK-1001CEU (SA-AD-001 am DC-Eingang + C-A-Datenkabel an beliebigen USB-A, port-unabhaengig).
+# v1.4.34: orange Fehler-LED (Ausrufezeichen) bei USB-C am Server = "USB-Strom unzureichend" -> Netzteil dauerhaft am DC-Flachstecker, USB-C nur Daten!
 pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Paperless importiert (WebUI checken)
 ```
 
@@ -1086,6 +1088,13 @@ pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Pap
 > - **Empfehlung (port-unabhängig, offiziell für PCs ohne 15-W-USB-C):** Brother Legacy-Kit **LK-1001CEU** — Netzteil **SA-AD-001 (5 V/3 A)** in den DC-Anschluss des Scanners (Steckdose), **USB-C→USB-A-Kabel** als Datenleitung an einen beliebigen USB-A-Port des Servers. Der udev-Symlink matcht auf VID:PID → Port-Wechsel am Server egal.
 > - Alternativen: powered USB-Hub mit PD-Eingang (Scanner per C-C am Hub, Hub per A/C am Server, PD-Netzteil am Hub) oder PCIe-USB-C-Karte mit PD im Server (ein C-C-Kabel mit ≥15 W).
 > - **PAAD004** (USB-C PD 30 W) belegt die einzige Datenbuchse → nur für Scan-to-USB-Stick **ohne** PC bzw. die WLAN-Modelle ADS-1350W/1800W; **nicht** für Direktscan in Paperless.
+>
+> **v1.4.34 – LED-Deutung + korrekte Verkabelung (Brother-Handbuch „Fehler- und Wartungs-LEDs"):**
+> - **Orange LED an der Fehleranzeige (Ausrufezeichen)** bei USB-C-Anschluss am Server = Gerätestatus **„USB-Strom unzureichend"** — der Server-Port liefert <15 W (Brother: USB-C-Port mit ≥15 W ODER AC-Adapter nötig).
+> - Deshalb: Netzteil (**SA-AD-001**, Flachstecker) dauerhaft in den **DC-Anschluss hinten am Gerät — nicht in die USB-C-Buchse**; das USB-C-Kabel zum Server dient dann nur der Datenübertragung. Beides gleichzeitig ist vorgesehen (genau das LK-1001C-Design).
+> - **Scan-to-USB-Stick mit Netzteil bestanden** (v1.4.34): Gerät und Stromversorgung sind OK — beim Wechsel auf USB-C→Server fehlte nur die dauerhafte Stromversorgung.
+> - Falls das vorhandene Netzteil nur einen USB-C-Ausgang hat (z. B. Powerbank/Ladegerät): **LK-1001CEU** bestellen (SA-AD-001 mit Flachstecker, ~25–30 €) ODER powered PD-Hub zwischen Scanner und Server ODER USB-C-PD-Splitter (inoffiziell).
+> - LED grün/blau dauerhaft = bereit. Danach Scan-Test: `pct exec 102 -- scanimage -L` → `brother4:...`, dann scan.sh — erwartet rc=0 und PDF in `/mnt/paperless/consume`.
 
 ### ✔ Abschlusstest Phase 2
 
