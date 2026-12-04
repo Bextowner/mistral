@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.37** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.38** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.37 (aktuell)** | 2026-11-23 | 2.10: USB-2.0-A-Port (usb 1-4, high-speed, KEIN error -71) -> sauber enumeriert 0706, Symlink da, brother4:bus1;dev4 erkannt — Scan aber weiterhin rc=124. Naechstes: haengende scanimage-Prozesse killen, komplettes Power-Cycle (DC+USB), Vorlage im ADF, LED gruen pruefen, Minimal-Scan (PNM) zuerst, dmesg -w waehrend Scan — Details in 2.10 |
+> | **v1.4.38 (aktuell)** | 2026-11-23 | 2.10: Minimal-Scan (PNM) auch rc=124 -> nicht PDF/300dpi; Scan-Taste 1 -> orange LED (Scan-to-PC schlaegt fehl). Naechstes: pkill scanimage, PSU-Label pruefen (5V/3A?), bMaxPower, komplettes Power-Cycle (DC+USB), Vorlage im ADF, dmesg -w WAEHREND des Scans (Device-Reset/over-current?) — Details in 2.10 |
+> | v1.4.37 | 2026-11-23 | 2.10: USB-2.0-A-Port (usb 1-4, high-speed, KEIN error -71) -> sauber enumeriert 0706, Symlink da, brother4:bus1;dev4 erkannt — Scan aber weiterhin rc=124. Naechstes: haengende scanimage-Prozesse killen, komplettes Power-Cycle (DC+USB), Vorlage im ADF, LED gruen pruefen, Minimal-Scan (PNM) zuerst, dmesg -w waehrend Scan — Details in 2.10 |
 > | v1.4.36 | 2026-11-23 | 2.10: dmesg-Analyse — ADS-1300 wechselt PID 0706<->0709 (0709 = Mass-Storage-Modus bei eingestecktem USB-Stick -> Stick rausnehmen!); jeder Replug an usb 2-2 (Gen2/C-Port) mit error -71 (EPROTO, instabile Enumerierung). Naechstes: C-A-Kabel an schwarzen USB-2.0-A-Port + gutes Datenkabel + PSU am DC — Details in 2.10 |
 > | v1.4.35 | 2026-11-23 | 2.10: PSU am DC-Jack, aber Scan mit C-C am Server weiterhin rc=124; dmesg: Geraet als SuperSpeed auf usb 2-2 (USB3-Port). Naechster Schritt: C-A-Kabel an USB-A (moeglichst USB2.0) + PSU am DC (LK-1001C-Verkabelung), Power-Cycle, Scan mit timeout + SANE_USB_WORKAROUND=1 — Details in 2.10 |
 > | v1.4.34 | 2026-11-23 | 2.10: LED-Deutung ADS-1300 (Brother-Handbuch): orange Fehler-LED am Ausrufezeichen bei USB-C = "USB-Strom unzureichend" (<15W am Port). Netzteil SA-AD-001 am DC-Flachstecker (NICHT USB-C) + USB-C-Datenkabel gleichzeitig; Scan-to-Stick mit Netzteil bestanden — Details in 2.10 |
@@ -1059,6 +1060,7 @@ pct exec 102 -- /usr/local/bin/scan.sh
 # v1.4.35: PSU am DC-Jack, C-C an Server -> weiterhin rc=124 (dmesg: SuperSpeed usb 2-2). Naechstes: C-A-Kabel an USB-A (moeglichst USB2.0) + PSU am DC, Power-Cycle, SANE_USB_WORKAROUND=1.
 # v1.4.36: PID-Wechsel 0706<->0709 (USB-Stick im Host-Port = Mass-Storage-Modus!) + error -71 an usb 2-2 -> C-A-Kabel an USB-2.0-A-Port, gutes Datenkabel, KEIN Stick, PSU am DC.
 # v1.4.37: USB-2.0-Port usb 1-4 sauber (kein -71), brother4:bus1;dev4 erkannt, Scan aber rc=124 -> pkill scanimage, Power-Cycle (DC+USB), Vorlage im ADF, LED gruen, Minimal-PNM-Scan zuerst.
+# v1.4.38: auch PNM-Minimal-Scan rc=124; Scan-Taste 1 -> orange LED. -> pkill scanimage, PSU-Label (5V/3A), bMaxPower, Power-Cycle DC+USB, Vorlage im ADF, dmesg -w waehrend Scan (Reset/over-current?).
 pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Paperless importiert (WebUI checken)
 ```
 
@@ -1119,6 +1121,12 @@ pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Pap
 > - An **usb 1-4 (Bus 001, 480M, high-speed)** enumeriert der Scanner **ohne error -71** als `04f9:0706`; Symlink `/dev/brother-ads1300 -> bus/usb/001/005` vorhanden; `scanimage -L` → `brother4:bus1;dev4`. → Port 2-2 (rear USB-C/Gen2) war mitursächlich für die -71-Fehler; **USB-2.0-A-Port + C-A-Kabel + PSU am DC ist die richtige Verkabelung** (port-unabhängig dank VID:PID-Symlink).
 > - Scan hängt aber weiterhin (rc=124) → Verdacht: **hängende scanimage-Prozesse** aus früheren Timeouts (halten das Device), und/oder Gerät im Fehlerzustand (LED orange = ADF leer / Deckel offen / Stau — **Vorlage einlegen!**), und/oder Gerät braucht nach den PID-Wechseln ein komplettes Power-Cycle.
 > - Vorgehen: 1) `pct exec 102 -- pkill -9 scanimage` 2) USB-Kabel **und** DC-Netzteil abziehen, 10 s warten, DC zuerst anschließen, LED **grün** abwarten, dann USB-A-Kabel 3) Vorlage in ADF legen 4) Minimal-Scan zuerst: `timeout 60 scanimage -d "$DEV" --format=pnm -o /tmp/t.pnm` 5) bei Hang: `dmesg -w` auf dem Host live beobachten 6) erst dann voller PDF-Scan nach `/mnt/paperless/consume`.
+>
+> **v1.4.38 – Minimal-Scan hängt auch (rc=124), Scan-Taste → orange LED:**
+> - Auch `scanimage --format=pnm` (ohne PDF/Color/300 dpi) hängt → **nicht** Datenvolumen/Format; der Scan startet/kommuniziert gar nicht.
+> - Scan-Taste 1 am Gerät → orange LED = Scan-to-PC-Versuch schlägt fehl (brscan-skey nicht installiert) — kosmetisch, zeigt aber: auch geräteseitig hängt der Scan zum PC.
+> - Verdacht: Gerät bricht während des Scans zusammen (USB-Reset/over-current) ODER PSU zu schwach fürs Scannen ODER noch hängende scanimage-Prozesse halten das Device.
+> - Nächste Diagnose: 1) `pct exec 102 -- pkill -9 scanimage` 2) PSU-Label lesen (sollte **5 V/3 A** wie SA-AD-001 sein) + Host: `lsusb -v -d 04f9:0706 | grep -E 'bMaxPower|bcdUSB'` (was fordert das Gerät an?) 3) komplettes Power-Cycle (USB **und** DC ab, 10 s, DC zuerst, LED grün, dann USB), **Vorlage in ADF** 4) Scan starten und parallel `dmesg -w` auf dem Host: fliegt das Gerät mitten im Scan raus (disconnect/reset/over-current)? 5) Minimal-Scan ohne `SANE_USB_WORKAROUND`, ggf. `--mode Lineart --resolution 75` 6) optional brscan-skey installieren und Taste 1 testen (anderer Pfad Gerät→PC).
 
 ### ✔ Abschlusstest Phase 2
 

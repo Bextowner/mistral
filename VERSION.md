@@ -4,8 +4,8 @@
 
 | Dokument | Aktuelle Version | Datei |
 |---|---|---|
-| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.37** | `Home-Lab_Roadmap_Gesamt.pdf` |
-| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.37** | `Home-Lab_Roadmap_Befehle.md` |
+| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.38** | `Home-Lab_Roadmap_Gesamt.pdf` |
+| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.38** | `Home-Lab_Roadmap_Befehle.md` |
 
 > **Hinweis:** Beide Dateien haben denselben Inhalt – das PDF wird aus dem Markdown erzeugt (`md2pdf.py`). Das frühere, separat gepflegte Übersichts-PDF (`Home-Lab_Roadmap.pdf`, v1.0.0) wurde zugunsten des gemeinsamen Dokuments eingestellt.
 
@@ -36,6 +36,7 @@
 | v1.4.35 | Gesamt (md+pdf) | 2026-11-23 | 2.10: PSU am DC-Jack, aber Scan mit C-C am Server weiterhin rc=124 (dmesg: SuperSpeed usb 2-2 = USB3-Port); nächster Schritt: C-A-Kabel an USB-A (USB2.0) + PSU am DC (LK-1001C-Verkabelung), Power-Cycle, timeout + SANE_USB_WORKAROUND=1 |
 | v1.4.36 | Gesamt (md+pdf) | 2026-11-23 | 2.10: dmesg-Analyse — PID-Wechsel 0706↔0709 (0709 = Mass-Storage bei Stick im Host-Port → Stick entfernen!); error -71 (EPROTO) bei jedem Replug an usb 2-2 (Gen2/C-Port) → C-A-Kabel an USB-2.0-A-Port (480M-Bus), gutes Datenkabel, PSU am DC |
 | v1.4.37 | Gesamt (md+pdf) | 2026-11-23 | 2.10: USB-2.0-A-Port usb 1-4 sauber (high-speed, kein error -71), 0706 enumeriert, Symlink da, brother4:bus1;dev4 erkannt — Scan trotzdem rc=124 → pkill scanimage im CT, komplettes Power-Cycle (DC+USB), Vorlage im ADF, LED grün, Minimal-PNM-Scan zuerst, dmesg -w während Scan |
+| v1.4.38 | Gesamt (md+pdf) | 2026-11-23 | 2.10: auch PNM-Minimal-Scan rc=124 (nicht Format/Volumen); Scan-Taste 1 → orange LED (Scan-to-PC/brscan-skey fehlt) → nächste Diagnose: pkill scanimage, PSU-Label (5 V/3 A?), bMaxPower, Power-Cycle DC+USB, Vorlage im ADF, dmesg -w während Scan (Reset/over-current), ggf. ohne SANE_USB_WORKAROUND / Lineart 75 dpi |
 | v1.4.32 | Gesamt (md+pdf) | 2026-11-23 | Inventar: ASRock B550M-ITX/ac + Ryzen 7 5700G + 32GB erfasst; Board-USB-C ohne PD -> Scanner braucht AC-Adapter |
 | v1.4.31 | Gesamt (md+pdf) | 2026-11-23 | 2.10: USB-Power-Diagnose ADS-1300 (>=15W noetig, Scan ~9W); Fix AC-Adapter/PD-Port; Mainboard per dmidecode ins Inventar |
 | v1.4.30 | Gesamt (md+pdf) | 2026-11-23 | 2.10: haengendes scanimage -> Power-Cycle (replug), timeout + SANE_USB_WORKAROUND=1, LED-Deutung |
