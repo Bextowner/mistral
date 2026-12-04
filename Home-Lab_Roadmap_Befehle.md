@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.29** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.30** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.29 (aktuell)** | 2026-11-23 | 2.10: Troubleshooting orange blinkende LED am ADS-1300 = Fehler (Stau/Deckel/ADF leer) -> scanimage haengt; LED blau = bereit |
+> | **v1.4.30 (aktuell)** | 2026-11-23 | 2.10: scanimage haengt -> Geraet power-cyclen (replug, usbfs-Mount macht CT-Restart unnoetig); LED gruen=bereit, orange bei Taste=brscan-skey fehlt (kosmetisch); timeout + SANE_USB_WORKAROUND=1 |
+> | v1.4.29 | 2026-11-23 | 2.10: Troubleshooting orange blinkende LED am ADS-1300 = Fehler (Stau/Deckel/ADF leer) -> scanimage haengt; LED blau = bereit |
 > | v1.4.28 | 2026-11-23 | 2.10 verifiziert: Daten auf /mnt/paperless (1000:1000), webserver healthy, 195 Dokumente sichtbar; old-appdata-Mv auf dem HOST (/bulk/documents/...) wg. unpriv. CT |
 > | v1.4.27 | 2026-11-23 | 2.10: kaputte docker-inspect-Zeile repariert; Umzug verifiziert (Mounts korrekt nach up -d) |
 > | v1.4.24 | 2026-11-23 | 2.10: Umzug per rsync auf dem HOST (nicht im unpriv. LXC — /mnt/paperless ist dort nobody:nogroup); Besitz landet korrekt als 1000:1000 im CT |
@@ -1030,6 +1031,11 @@ pct exec 102 -- /usr/local/bin/scan.sh
 # v1.4.29 Troubleshooting: orange LED blinkt am ADS-1300 = Fehlerzustand (Stau / Deckel offen / ADF leer)
 #   -> scanimage haengt dann, kein PDF. Beheben (Stau entfernen, Deckel schliessen, Blatt einlegen),
 #   LED muss blau durchgehend leuchten. Diagnose: pct exec 102 -- scanimage -L   und  dmesg | tail -20 (Host)
+# v1.4.30: LED gruen dauerhaft = bereit (ADS-1300); orange blinkend NUR bei Scan-Taste = brscan-skey fehlt (kosmetisch, CLI-Scan nutzen)
+#   scanimage haengt nach abgebrochenem Scan -> Geraet power-cyclen (USB kurz abziehen/wieder stecken; wg. usbfs-Mount KEIN pct reboot noetig)
+#   dann mit timeout + Workaround testen:
+#     pct exec 102 -- bash -c 'DEV=$(scanimage -L 2>/dev/null | grep -o "brother4:[a-z0-9;]*" | head -1); timeout 90 env SANE_USB_WORKAROUND=1 scanimage -d "$DEV" --format=pdf -o /mnt/paperless/consume/scan_$(date +%F_%H%M%S).pdf; echo rc=$?'
+#   Host bei USB-Fehlern: dmesg | tail -20
 pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Paperless importiert (WebUI checken)
 ```
 
