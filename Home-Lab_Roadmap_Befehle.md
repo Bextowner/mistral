@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.34** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.35** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.34 (aktuell)** | 2026-11-23 | 2.10: LED-Deutung ADS-1300 (Brother-Handbuch): orange Fehler-LED am Ausrufezeichen bei USB-C = "USB-Strom unzureichend" (<15W am Port). Netzteil SA-AD-001 am DC-Flachstecker (NICHT USB-C) + USB-C-Datenkabel gleichzeitig; Scan-to-Stick mit Netzteil bestanden — Details in 2.10 |
+> | **v1.4.35 (aktuell)** | 2026-11-23 | 2.10: PSU am DC-Jack, aber Scan mit C-C am Server weiterhin rc=124; dmesg: Geraet als SuperSpeed auf usb 2-2 (USB3-Port). Naechster Schritt: C-A-Kabel an USB-A (moeglichst USB2.0) + PSU am DC (LK-1001C-Verkabelung), Power-Cycle, Scan mit timeout + SANE_USB_WORKAROUND=1 — Details in 2.10 |
+> | v1.4.34 | 2026-11-23 | 2.10: LED-Deutung ADS-1300 (Brother-Handbuch): orange Fehler-LED am Ausrufezeichen bei USB-C = "USB-Strom unzureichend" (<15W am Port). Netzteil SA-AD-001 am DC-Flachstecker (NICHT USB-C) + USB-C-Datenkabel gleichzeitig; Scan-to-Stick mit Netzteil bestanden — Details in 2.10 |
 > | v1.4.33 | 2026-11-23 | 2.10: ADS-1300-Anschluesse geklaert (USB-C=Gerät Daten+5V/3A, USB-A=nur Host f. Stick) -> Daten/Strom ueber 2 Kabel unmoeglich; Fix: Brother LK-1001CEU (SA-AD-001 am DC-Eingang + C-A-Kabel an USB-A) — Details in 2.10 |
 > | v1.4.32 | 2026-11-23 | Inventar: Host-Hardware erfasst (ASRock B550M-ITX/ac, Ryzen 7 5700G, 32GB); Board-USB-C ist daten-only ohne PD -> ADS-1300 braucht AC-Adapter/powered Hub (siehe 2.10) |
 > | v1.4.31 | 2026-11-23 | 2.10: USB-Strom! ADS-1300 braucht >=15W am USB-C (Scan ~9W); USB-A/nicht-PD reichen nicht -> scanimage haengt. Diagnose lsusb -v bMaxPower / lsusb -t / dmesg over-current; Fix: AC-Adapter (PAAD004) oder PD-Port/Hub; Mainboard via dmidecode ins Inventar |
@@ -1053,6 +1054,7 @@ pct exec 102 -- /usr/local/bin/scan.sh
 # v1.4.33: Stromversorgung ADS-1300 geklaert (Anschluesse, PD) -> siehe Blockquote-Hinweis nach dem Abschlusstest 2.10:
 #   EMPFOHLEN: Brother LK-1001CEU (SA-AD-001 am DC-Eingang + C-A-Datenkabel an beliebigen USB-A, port-unabhaengig).
 # v1.4.34: orange Fehler-LED (Ausrufezeichen) bei USB-C am Server = "USB-Strom unzureichend" -> Netzteil dauerhaft am DC-Flachstecker, USB-C nur Daten!
+# v1.4.35: PSU am DC-Jack, C-C an Server -> weiterhin rc=124 (dmesg: SuperSpeed usb 2-2). Naechstes: C-A-Kabel an USB-A (moeglichst USB2.0) + PSU am DC, Power-Cycle, SANE_USB_WORKAROUND=1.
 pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Paperless importiert (WebUI checken)
 ```
 
@@ -1095,6 +1097,13 @@ pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Pap
 > - **Scan-to-USB-Stick mit Netzteil bestanden** (v1.4.34): Gerät und Stromversorgung sind OK — beim Wechsel auf USB-C→Server fehlte nur die dauerhafte Stromversorgung.
 > - Falls das vorhandene Netzteil nur einen USB-C-Ausgang hat (z. B. Powerbank/Ladegerät): **LK-1001CEU** bestellen (SA-AD-001 mit Flachstecker, ~25–30 €) ODER powered PD-Hub zwischen Scanner und Server ODER USB-C-PD-Splitter (inoffiziell).
 > - LED grün/blau dauerhaft = bereit. Danach Scan-Test: `pct exec 102 -- scanimage -L` → `brother4:...`, dann scan.sh — erwartet rc=0 und PDF in `/mnt/paperless/consume`.
+>
+> **v1.4.35 – Zwischenstand (PSU am DC-Jack, Scan hängt trotzdem rc=124):**
+> - Netzteil hängt an der **Power-Buchse (DC)**, nicht an USB-C — Scan mit C-C-Kabel am Server hängt trotzdem (rc=124), `scanimage -L` erkennt das Gerät aber (`brother4:bus2;dev2`).
+> - dmesg: Scanner enumeriert als **„new SuperSpeed USB device … usb 2-2"** → hängt an einem **USB-3-Port**. brscan4/SANE kann an USB-3-Links hängen; außerdem meldet das Gerät bei C-C an schwachbrüstigem Port „USB-Strom unzureichend" (orange Fehler-LED), auch mit DC-Netzteil.
+> - **Nächster Schritt (exakt die LK-1001C-Verkabelung):** **C→A-Kabel in einen USB-A-Port** (möglichst USB 2.0 / schwarzer Port, nicht blau), PSU bleibt am DC-Jack. Danach Gerät **power-cyclen** (USB-Kabel abziehen, 5 s warten, wieder stecken — dank usbfs-Mount kein CT-Neustart nötig; `pct reboot 102` schadet nicht).
+> - Scan-Test: `timeout 90 env SANE_USB_WORKAROUND=1 scanimage -d "$DEV" --format=pdf --mode Color --resolution 300 -o /mnt/paperless/consume/scan_…pdf` → erwartet rc=0. LED beobachten: grün = bereit; orange am Ausrufezeichen = weiterhin Strom/Link-Problem.
+> - Host-Diagnose: `lsusb -t` (Port/Speed), `lsusb -v -d 04f9:0706 | grep -E 'bMaxPower|bcdUSB'`, `dmesg | grep -iE 'over-current|usb 2-2'`. **Paste-Hinweis:** grep-Muster in **einfachen Quotes** (`grep -o 'brother4:[a-z0-9;]*'`) — bei doppelten Quotes landen Backslashes im Befehl.
 
 ### ✔ Abschlusstest Phase 2
 
