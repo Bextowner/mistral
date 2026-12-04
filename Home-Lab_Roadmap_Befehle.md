@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.30** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.31** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.30 (aktuell)** | 2026-11-23 | 2.10: scanimage haengt -> Geraet power-cyclen (replug, usbfs-Mount macht CT-Restart unnoetig); LED gruen=bereit, orange bei Taste=brscan-skey fehlt (kosmetisch); timeout + SANE_USB_WORKAROUND=1 |
+> | **v1.4.31 (aktuell)** | 2026-11-23 | 2.10: USB-Strom! ADS-1300 braucht >=15W am USB-C (Scan ~9W); USB-A/nicht-PD reichen nicht -> scanimage haengt. Diagnose lsusb -v bMaxPower / lsusb -t / dmesg over-current; Fix: AC-Adapter (PAAD004) oder PD-Port/Hub; Mainboard via dmidecode ins Inventar |
+> | v1.4.30 | 2026-11-23 | 2.10: scanimage haengt -> Geraet power-cyclen (replug, usbfs-Mount macht CT-Restart unnoetig); LED gruen=bereit, orange bei Taste=brscan-skey fehlt (kosmetisch); timeout + SANE_USB_WORKAROUND=1 |
 > | v1.4.29 | 2026-11-23 | 2.10: Troubleshooting orange blinkende LED am ADS-1300 = Fehler (Stau/Deckel/ADF leer) -> scanimage haengt; LED blau = bereit |
 > | v1.4.28 | 2026-11-23 | 2.10 verifiziert: Daten auf /mnt/paperless (1000:1000), webserver healthy, 195 Dokumente sichtbar; old-appdata-Mv auf dem HOST (/bulk/documents/...) wg. unpriv. CT |
 > | v1.4.27 | 2026-11-23 | 2.10: kaputte docker-inspect-Zeile repariert; Umzug verifiziert (Mounts korrekt nach up -d) |
@@ -1036,6 +1037,13 @@ pct exec 102 -- /usr/local/bin/scan.sh
 #   dann mit timeout + Workaround testen:
 #     pct exec 102 -- bash -c 'DEV=$(scanimage -L 2>/dev/null | grep -o "brother4:[a-z0-9;]*" | head -1); timeout 90 env SANE_USB_WORKAROUND=1 scanimage -d "$DEV" --format=pdf -o /mnt/paperless/consume/scan_$(date +%F_%H%M%S).pdf; echo rc=$?'
 #   Host bei USB-Fehlern: dmesg | tail -20
+# v1.4.31 STROM: ADS-1300 ist USB-C bus-powered; Scannen braucht ~9W DC, Brother verlangt Port mit >=15W (5V/3A).
+#   USB-A (max 4,5W) oder nicht-PD-USB-C (7,5W) reichen NICHT -> Symptom: enumeriert, scanimage haengt beim Scan-Start.
+#   Diagnose Host: lsusb -v -d 04f9:0706 | grep -E "bMaxPower|bcdUSB"   (bMaxPower: USB3-Einheit 8mA -> 375=3A/15W)
+#                   lsusb -t                                            (an welchem Root-Hub/Port haengt er?)
+#                   dmesg | grep -i over-current                         (Ueberstrom-Events?)
+#                   dmidecode -t baseboard | grep -E "Manufacturer|Product"   (Mainboard; im Inventar 0.0a-1 nachtragen!)
+#   Fix: AC-Adapter (Brother PAAD004 USB-C PD 30W) ODER PD-faehigen USB-C-Port (>=15W, meist Rueckseite des Boards) ODER powered USB-Hub mit PD.
 pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Paperless importiert (WebUI checken)
 ```
 
