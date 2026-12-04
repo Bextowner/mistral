@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.5** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.6** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.5 (aktuell)** | 2026-11-23 | 2.10: Hinweis ergänzt — auf pve als root ohne `sudo` arbeiten (Proxmox hat kein sudo); Host-Befehle in 2.10 ohne sudo |
+> | **v1.4.6 (aktuell)** | 2026-11-23 | 2.10 Schritt 2: groupadd scanner + udevadm trigger --action=add + Diagnose (udevadm test), falls Symlink fehlt |
+> | v1.4.5 | 2026-11-23 | 2.10: Hinweis ergänzt — auf pve als root ohne `sudo` arbeiten (Proxmox hat kein sudo); Host-Befehle in 2.10 ohne sudo |
 > | v1.4.4 | 2026-11-23 | 2.10: Paperless-LXC = CTID 102 eingetragen |
 > | v1.4.3 | 2026-11-23 | 2.10: USB-ID des ADS-1300 eingetragen (VID:PID 04f9:0706, erfasst via lsusb); Serial in udev-Regel optional |
 > | v1.4.2 | 2026-11-23 | 2.10 auf Ist-Zustand umgebaut (Paperless = Proxmox-LXC): Schritt-für-Schritt USB-Passthrough ADS-1300 (udev-Symlink, cgroup/mount.entry, brscan4 im LXC, Scan→Consume) |
@@ -884,12 +885,16 @@ lsusb -v -d 04f9:0706 2>/dev/null | grep -i serial   # iSerial notieren — OPTI
 #### Schritt 2 — stabile udev-Adresse auf dem Proxmox-Host anlegen
 
 ```bash
+groupadd -f scanner                              # v1.4.6: Gruppe existiert auf pve sonst nicht -> Regel wuerde ins Leere laufen
 tee /etc/udev/rules.d/99-brother-ads1300.rules <<'EOF'
 # bei mehreren Brother-USB-Geraeten zusaetzlich ergaenzen: ATTRS{serial}=="<iSerial>"
 SUBSYSTEM=="usb", ATTRS{idVendor}=="04f9", ATTRS{idProduct}=="0706", MODE="0664", GROUP="scanner", SYMLINK+="brother-ads1300", ENV{libsane_matched}="yes"
 EOF
-udevadm control --reload-rules && udevadm trigger
+udevadm control --reload-rules
+udevadm trigger --action=add                     # v1.4.6: explizit add-Events feuern (Default von trigger ist change)
 ls -l /dev/brother-ads1300                       # Symlink vorhanden? -> port-unabhaengig
+# falls weiterhin nicht da: Scanner kurz ab-/wieder anstecken (add-Event), sonst Diagnose:
+#   udevadm test "$(udevadm info -q path -n /dev/bus/usb/002/004)" 2>&1 | grep -Ei 'brother|0706|symlink|99-brother|error'
 ```
 
 #### Schritt 3 — Paperless-LXC ermitteln
