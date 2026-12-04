@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.24** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.27** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.24 (aktuell)** | 2026-11-23 | 2.10: Umzug per rsync auf dem HOST (nicht im unpriv. LXC — /mnt/paperless ist dort nobody:nogroup); Besitz landet korrekt als 1000:1000 im CT |
+> | **v1.4.27 (aktuell)** | 2026-11-23 | 2.10: kaputte docker-inspect-Zeile repariert; Umzug verifiziert (Mounts korrekt nach up -d) |
+> | v1.4.24 | 2026-11-23 | 2.10: Umzug per rsync auf dem HOST (nicht im unpriv. LXC — /mnt/paperless ist dort nobody:nogroup); Besitz landet korrekt als 1000:1000 im CT |
 > | v1.4.23 | 2026-11-23 | 2.10: rsync im LXC 102 nachinstallieren (apt-get install rsync), sonst "Failed to exec rsync" beim Umzug |
 > | v1.4.22 | 2026-11-23 | Phasen-Status klaergeschrieben: Phase 2 de facto erledigt (LXC auf bulk), Phase 3 offen; fehlende Datasets (bulk/paperless) werden ad hoc nachcreated |
 > | v1.4.21 | 2026-11-23 | 2.10: vor pct set mp1 erst zfs create bulk/paperless (sonst "directory does not exist") |
@@ -1003,6 +1004,7 @@ pct exec 102 -- bash /tmp/install-sane.sh
 #     pct exec 102 -- sed -i 's#/mnt/documents/old-appdata#/mnt/paperless#g' /opt/paperless/docker-compose.yml
 #     pct exec 102 -- grep -n 'mnt/' /opt/paperless/docker-compose.yml      # Kontrolle: media bleibt /mnt/documents/media (korrekt, Beschluss A!)
 #     pct exec 102 -- docker compose -f /opt/paperless/docker-compose.yml up -d
+#     # v1.4.27 verifiziert nach up -d: /mnt/paperless/{consume,data,export} -> /usr/src/paperless/... ; /mnt/documents/media -> .../media (bleibt, Beschluss A)
 #     pct exec 102 -- docker inspect paperless-webserver-1 --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}'
 #     # erst nach erfolgreichem Test (WebUI ok, Dokumente sichtbar, Scan landet im Consume):
 #     pct exec 102 -- mv /mnt/documents/old-appdata /mnt/documents/old-appdata.bak-$(date +%F)   # Backup behalten, nicht loeschen!
@@ -1010,7 +1012,7 @@ pct exec 102 -- bash /tmp/install-sane.sh
 # v1.4.17: Consume-Pfad ERMITTELN, nicht raten! /usr/src/paperless/consume existiert im LXC nicht,
 # wenn Paperless als Docker-Container IM LXC laeuft (dann liegt consume auf LXC-Ebene, z. B. /opt/paperless/consume):
 pct exec 102 -- docker ps                                        # v1.4.18: paperless-webserver-1 (+ broker/tika/gotenberg)
-pct exec 102 -- docker inspect paperless-webserver-1 --format   # v1.4.18: konkreter Name (docker ps) '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' | grep -i consume
+pct exec 102 -- docker inspect paperless-webserver-1 --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' | grep -i consume   # v1.4.27: Name paperless-webserver-1 (aus docker ps)
 # Fallback: pct exec 102 -- find / -maxdepth 4 -type d -name consume 2>/dev/null
 # ODER paperless laeuft direkt im LXC (kein docker): dann pct exec 102 -- ls -ld /usr/src/paperless/consume
 # Scan-Skript anlegen:
