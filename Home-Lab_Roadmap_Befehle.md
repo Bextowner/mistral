@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.12** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.13** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.12 (aktuell)** | 2026-11-23 | 2.10: dll.conf-Fallback ohne doppelte Quotes (Paste-Problem) |
+> | **v1.4.13 (aktuell)** | 2026-11-23 | 2.10: ganze usbfs (/dev/bus/usb) in CT mounten (libusb enumeriert das Verzeichnis, einzelner Node reicht nicht); brsaneconfig4 nur fuer Netzwerk — USB auto-detect per VID:PID; Diagnose ergaenzt |
+> | v1.4.12 | 2026-11-23 | 2.10: dll.conf-Fallback ohne doppelte Quotes (Paste-Problem) |
 > | v1.4.11 | 2026-11-23 | 2.10 Schritt 5: trixie-Paketnamen korrigiert (libsane1 statt libsane/libsane-extras) + dll.conf-Fallback für brscan4 |
 > | v1.4.10 | 2026-11-23 | 2.10 Schritt 5: Skript via pct push statt pct exec bash -c (offene Quote beim Pasten) |
 > | v1.4.9 | 2026-11-23 | 2.10 Schritt 5: brscan4-deb-URL konkretisiert (dlf105200, brscan4-0.4.11-1.amd64.deb) |
@@ -917,8 +918,10 @@ grep -E '^hostname' /etc/pve/lxc/102.conf
 ```bash
 tee -a /etc/pve/lxc/102.conf <<'EOF'
 lxc.cgroup2.devices.allow: c 189:* rwm
+lxc.mount.entry: /dev/bus/usb dev/bus/usb none bind,create=dir,optional
 lxc.mount.entry: /dev/brother-ads1300 dev/brother-ads1300 none bind,create=file,optional
 EOF
+# v1.4.13: WICHTIG — libusb enumeriert /dev/bus/usb als Verzeichnis; ein einzelner Device-Mount reicht NICHT ("No scanners identified")
 pct reboot 102
 pct exec 102 -- ls -l /dev/brother-ads1300    # Kontrolle: Symlink im CT sichtbar
 # verifiziert (v1.4.8): im CT 102 als "crw-rw-r-- 1 nobody nogroup 189, 131" sichtbar
@@ -940,12 +943,18 @@ dpkg -i --force-all /tmp/brscan4.deb
 ln -sf /usr/lib64/sane/libsane-brother*.so* /usr/lib/x86_64-linux-gnu/sane/ 2>/dev/null || true
 dpkg-reconfigure -f noninteractive brscan4 2>/dev/null || true   # v1.4.11: dll.conf nachziehen, falls postinst wegen fehlendem /etc/sane.d durchlief
 grep -q '^brother4' /etc/sane.d/dll.conf 2>/dev/null || echo brother4 >> /etc/sane.d/dll.conf   # v1.4.12: keine doppelten Quotes (gehen beim Pasten verloren)
-brsaneconfig4 -a name=ADS1300 model=ADS-1300 usb 04f9 0706   # Registrierung per VID+PID: bus/dev egal
+# v1.4.13: KEIN brsaneconfig4 fuer USB noetig (das ist nur fuer Netzwerk: ip=/nodename=); brother4 erkennt USB automatisch per VID:PID 04f9:0706
+scanimage -L   # erwartet: device `brother4:bus2;dev4' is a Brother ADS-1300 USB scanner
 scanimage -L                                       # -> device `brother4:...` is a Brother ADS-1300
 EOS
 pct push 102 /tmp/install-sane.sh /tmp/install-sane.sh
 pct exec 102 -- bash /tmp/install-sane.sh
-# falls scanimage -L leer: pct exec 102 -- brsaneconfig4 -q   (Registrierung pruefen)
+# falls scanimage -L leer (Diagnose):
+#   pct exec 102 -- ls /dev/bus/usb/002/                    (usbfs im CT gemountet?)
+#   pct exec 102 -- sane-find-scanner | grep -i brother      (libusb sieht Geraet: vendor=0x04f9 product=0x0706)
+#   pct exec 102 -- grep -n brother4 /etc/sane.d/dll.conf     (Backend geladen?)
+#   pct exec 102 -- ls /usr/lib/x86_64-linux-gnu/sane/ | grep -i brother
+#   pct exec 102 -- SANE_DEBUG_DLL=20 scanimage -L 2>&1 | tail -20
 ```
 
 #### Schritt 6 — Scan-Skript im LXC, Ziel = Consume-Verzeichnis
