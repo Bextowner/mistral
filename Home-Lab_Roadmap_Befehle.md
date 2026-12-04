@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.23** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.24** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.23 (aktuell)** | 2026-11-23 | 2.10: rsync im LXC 102 nachinstallieren (apt-get install rsync), sonst "Failed to exec rsync" beim Umzug |
+> | **v1.4.24 (aktuell)** | 2026-11-23 | 2.10: Umzug per rsync auf dem HOST (nicht im unpriv. LXC — /mnt/paperless ist dort nobody:nogroup); Besitz landet korrekt als 1000:1000 im CT |
+> | v1.4.23 | 2026-11-23 | 2.10: rsync im LXC 102 nachinstallieren (apt-get install rsync), sonst "Failed to exec rsync" beim Umzug |
 > | v1.4.22 | 2026-11-23 | Phasen-Status klaergeschrieben: Phase 2 de facto erledigt (LXC auf bulk), Phase 3 offen; fehlende Datasets (bulk/paperless) werden ad hoc nachcreated |
 > | v1.4.21 | 2026-11-23 | 2.10: vor pct set mp1 erst zfs create bulk/paperless (sonst "directory does not exist") |
 > | v1.4.20 | 2026-11-23 | 2.10 Umzug verifiziert: mp1 /bulk/paperless -> /mnt/paperless in CT 102, consume/data/export dorthin verschieben (media bleibt auf /mnt/documents — korrekt), Compose /opt/paperless/docker-compose.yml, scan.sh OUT=/mnt/paperless/consume |
@@ -994,9 +995,11 @@ pct exec 102 -- bash /tmp/install-sane.sh
 #     pct reboot 102
 #     # im LXC: Compose stoppen, Daten umziehen, Compose korrigieren, neu starten:
 #     pct exec 102 -- docker compose -f /opt/paperless/docker-compose.yml down
-#     pct exec 102 -- apt-get update && pct exec 102 -- apt-get install -y rsync   # v1.4.23: rsync fehlt im LXC sonst ("Failed to exec rsync")
-#     pct exec 102 -- rsync -aHAX /mnt/documents/old-appdata/ /mnt/paperless/
-#     pct exec 102 -- ls -la /mnt/paperless/    # Kontrolle: consume/data/export da, Owner 1000:1000
+#     # v1.4.24: rsync im LXC scheitert (unpriv. CT: /mnt/paperless = nobody:nogroup, "Permission denied")
+#     # -> besser auf dem HOST rsyncen (Host-Pfade!); rsync auf pve ist vorhanden:
+#     rsync -aHAX /bulk/documents/old-appdata/ /bulk/paperless/
+#     ls -la /bulk/paperless/
+#     pct exec 102 -- ls -la /mnt/paperless/    # Kontrolle im CT: consume/data/export da, Owner 1000:1000
 #     pct exec 102 -- sed -i 's#/mnt/documents/old-appdata#/mnt/paperless#g' /opt/paperless/docker-compose.yml
 #     pct exec 102 -- grep -n 'mnt/' /opt/paperless/docker-compose.yml      # Kontrolle: media bleibt /mnt/documents/media (korrekt, Beschluss A!)
 #     pct exec 102 -- docker compose -f /opt/paperless/docker-compose.yml up -d
