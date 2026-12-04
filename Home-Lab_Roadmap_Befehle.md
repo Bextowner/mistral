@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.4** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.5** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.4 (aktuell)** | 2026-11-23 | 2.10: Paperless-LXC = CTID 102 eingetragen |
+> | **v1.4.5 (aktuell)** | 2026-11-23 | 2.10: Hinweis ergänzt — auf pve als root ohne `sudo` arbeiten (Proxmox hat kein sudo); Host-Befehle in 2.10 ohne sudo |
+> | v1.4.4 | 2026-11-23 | 2.10: Paperless-LXC = CTID 102 eingetragen |
 > | v1.4.3 | 2026-11-23 | 2.10: USB-ID des ADS-1300 eingetragen (VID:PID 04f9:0706, erfasst via lsusb); Serial in udev-Regel optional |
 > | v1.4.2 | 2026-11-23 | 2.10 auf Ist-Zustand umgebaut (Paperless = Proxmox-LXC): Schritt-für-Schritt USB-Passthrough ADS-1300 (udev-Symlink, cgroup/mount.entry, brscan4 im LXC, Scan→Consume) |
 > | v1.4.1 | 2026-11-23 | NEU 2.10: Scanner-Durchreichung ADS-1300 (udev-Symlink `/dev/brother-ads1300`, brscan4, Sidecar→Consume) |
@@ -871,6 +872,8 @@ grep -i error /var/log/restic.log | tail   # Hetzner-Backup fehlerfrei?
 
 **Port-Wechsel (Kernproblem):** `/dev/bus/usb/<bus>/<dev>` ändert sich bei jedem Umstecken/Reboot. Abhilfe: **stabile udev-Adresse** `/dev/brother-ads1300` (Match auf VID:PID 04f9:0706). Nach einem Port-Wechsel nur `pct restart 102` — sonst keine Konfig-Änderung nötig.
 
+> **Hinweis (v1.4.5):** Auf dem Proxmox-Host wird als **root** gearbeitet — dort ist `sudo` NICHT installiert. Host-Befehle in diesem Abschnitt daher ohne `sudo` ausführen (bereits angepasst). Im LXC wird weiter mit `pct exec 102 -- …` gearbeitet.
+
 #### Schritt 1 — Scanner am Proxmox-Host identifizieren
 
 ```bash
@@ -881,11 +884,11 @@ lsusb -v -d 04f9:0706 2>/dev/null | grep -i serial   # iSerial notieren — OPTI
 #### Schritt 2 — stabile udev-Adresse auf dem Proxmox-Host anlegen
 
 ```bash
-sudo tee /etc/udev/rules.d/99-brother-ads1300.rules <<'EOF'
+tee /etc/udev/rules.d/99-brother-ads1300.rules <<'EOF'
 # bei mehreren Brother-USB-Geraeten zusaetzlich ergaenzen: ATTRS{serial}=="<iSerial>"
 SUBSYSTEM=="usb", ATTRS{idVendor}=="04f9", ATTRS{idProduct}=="0706", MODE="0664", GROUP="scanner", SYMLINK+="brother-ads1300", ENV{libsane_matched}="yes"
 EOF
-sudo udevadm control --reload-rules && sudo udevadm trigger
+udevadm control --reload-rules && udevadm trigger
 ls -l /dev/brother-ads1300                       # Symlink vorhanden? -> port-unabhaengig
 ```
 
@@ -899,7 +902,7 @@ grep -E '^hostname' /etc/pve/lxc/102.conf
 #### Schritt 4 — USB-Passthrough im CT konfigurieren (Host)
 
 ```bash
-sudo tee -a /etc/pve/lxc/102.conf <<'EOF'
+tee -a /etc/pve/lxc/102.conf <<'EOF'
 lxc.cgroup2.devices.allow: c 189:* rwm
 lxc.mount.entry: /dev/brother-ads1300 dev/brother-ads1300 none bind,create=file,optional
 EOF
