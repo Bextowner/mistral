@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.10** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.11** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.10 (aktuell)** | 2026-11-23 | 2.10 Schritt 5: Skript via pct push statt pct exec bash -c (offene Quote beim Pasten) |
+> | **v1.4.11 (aktuell)** | 2026-11-23 | 2.10 Schritt 5: trixie-Paketnamen korrigiert (libsane1 statt libsane/libsane-extras) + dll.conf-Fallback für brscan4 |
+> | v1.4.10 | 2026-11-23 | 2.10 Schritt 5: Skript via pct push statt pct exec bash -c (offene Quote beim Pasten) |
 > | v1.4.9 | 2026-11-23 | 2.10 Schritt 5: brscan4-deb-URL konkretisiert (dlf105200, brscan4-0.4.11-1.amd64.deb) |
 > | v1.4.8 | 2026-11-23 | 2.10: udev MODE=0666 (unpriv. LXC: host-root = nobody, sonst EACCES beim Scan); verifiziert: Symlink hostseitig OK, im CT 102 als 189,131 sichtbar |
 > | v1.4.7 | 2026-11-23 | 2.10: `pct restart` -> `pct reboot` korrigiert (Kommando existiert so nicht) |
@@ -932,10 +933,12 @@ pct exec 102 -- ls -l /dev/brother-ads1300    # Kontrolle: Symlink im CT sichtba
 # v1.4.10: Skript per pct push statt verschachtelter Quotes (pct exec bash -c '...' haengt beim Pasten gern in offener Quote)
 cat > /tmp/install-sane.sh <<'EOS'
 #!/bin/bash
-apt-get update && apt-get install -y sane-utils libsane libsane-extras wget ca-certificates
+apt-get update && apt-get install -y sane-utils libsane1 wget ca-certificates   # v1.4.11: trixie heisst es libsane1 (nicht libsane/libsane-extras) — sonst installiert apt gar nichts und /etc/sane.d fehlt
 wget -q -O /tmp/brscan4.deb https://download.brother.com/welcome/dlf105200/brscan4-0.4.11-1.amd64.deb   # brscan4 0.4.11-1, verifiziert v1.4.9
 dpkg -i --force-all /tmp/brscan4.deb
 ln -sf /usr/lib64/sane/libsane-brother*.so* /usr/lib/x86_64-linux-gnu/sane/ 2>/dev/null || true
+dpkg-reconfigure -f noninteractive brscan4 2>/dev/null || true   # v1.4.11: dll.conf nachziehen, falls postinst wegen fehlendem /etc/sane.d durchlief
+grep -q "^brother4" /etc/sane.d/dll.conf 2>/dev/null || echo "brother4" >> /etc/sane.d/dll.conf
 brsaneconfig4 -a name=ADS1300 model=ADS-1300 usb 04f9 0706   # Registrierung per VID+PID: bus/dev egal
 scanimage -L                                       # -> device `brother4:...` is a Brother ADS-1300
 EOS
