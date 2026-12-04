@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.14** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.15** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.14 (aktuell)** | 2026-11-23 | 2.10: Login-Hinweis — LXC-Konsole (CT-Linux-Login) vs. Paperless-WebUI (Admin); Passwort-Reset via pct exec/manage.py changepassword |
+> | **v1.4.15 (aktuell)** | 2026-11-23 | 2.10: Scanner verifiziert (brother4:bus2;dev2 ADS-1300 erkannt; dev 004->007 nach Replug transparent); scan.sh paste-sicher (single quotes) |
+> | v1.4.14 | 2026-11-23 | 2.10: Login-Hinweis — LXC-Konsole (CT-Linux-Login) vs. Paperless-WebUI (Admin); Passwort-Reset via pct exec/manage.py changepassword |
 > | v1.4.13 | 2026-11-23 | 2.10: ganze usbfs (/dev/bus/usb) in CT mounten (libusb enumeriert das Verzeichnis, einzelner Node reicht nicht); brsaneconfig4 nur fuer Netzwerk — USB auto-detect per VID:PID; Diagnose ergaenzt |
 > | v1.4.12 | 2026-11-23 | 2.10: dll.conf-Fallback ohne doppelte Quotes (Paste-Problem) |
 > | v1.4.11 | 2026-11-23 | 2.10 Schritt 5: trixie-Paketnamen korrigiert (libsane1 statt libsane/libsane-extras) + dll.conf-Fallback für brscan4 |
@@ -947,7 +948,8 @@ ln -sf /usr/lib64/sane/libsane-brother*.so* /usr/lib/x86_64-linux-gnu/sane/ 2>/d
 dpkg-reconfigure -f noninteractive brscan4 2>/dev/null || true   # v1.4.11: dll.conf nachziehen, falls postinst wegen fehlendem /etc/sane.d durchlief
 grep -q '^brother4' /etc/sane.d/dll.conf 2>/dev/null || echo brother4 >> /etc/sane.d/dll.conf   # v1.4.12: keine doppelten Quotes (gehen beim Pasten verloren)
 # v1.4.13: KEIN brsaneconfig4 fuer USB noetig (das ist nur fuer Netzwerk: ip=/nodename=); brother4 erkennt USB automatisch per VID:PID 04f9:0706
-scanimage -L   # erwartet: device `brother4:bus2;dev4' is a Brother ADS-1300 USB scanner
+scanimage -L   # erwartet: device `brother4:bus2;dev2' is a Brother ADS-1300 USB scanner
+# verifiziert (v1.4.15): nach Replug/Reboot wechselte dev 004 -> 007, Symlink + usbfs-Mount transparent; dll.conf:104 brother4; Backend libsane-brother4.so.1.0.7 ok
 scanimage -L                                       # -> device `brother4:...` is a Brother ADS-1300
 EOS
 pct push 102 /tmp/install-sane.sh /tmp/install-sane.sh
@@ -966,9 +968,9 @@ pct exec 102 -- bash /tmp/install-sane.sh
 # Consume-Pfad im LXC bestimmen (paperless-ngx-Default: /usr/src/paperless/consume):
 pct exec 102 -- ls -ld /usr/src/paperless/consume
 # Scan-Skript anlegen:
-pct exec 102 -- bash -c 'cat > /usr/local/bin/scan.sh <<"EOS"
+pct exec 102 -- bash -c 'cat > /usr/local/bin/scan.sh <<'EOS'   # v1.4.15: heredoc-Delimiter single-quoted
 #!/bin/bash
-DEV=$(scanimage -L 2>/dev/null | grep -o "brother4:[^ \t]*" | head -1)
+DEV=$(scanimage -L 2>/dev/null | grep -o 'brother4:[a-z0-9;]*' | head -1)   # v1.4.15: single quotes only (Paste-sicher)
 scanimage -d "$DEV" --format=pdf --mode Color --resolution 300 -o "/usr/src/paperless/consume/scan_$(date +%F_%H%M%S).pdf" && echo "OK: scan_$(date +%F_%H%M%S).pdf"
 EOS
 chmod +x /usr/local/bin/scan.sh'
