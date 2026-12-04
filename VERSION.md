@@ -4,8 +4,8 @@
 
 | Dokument | Aktuelle Version | Datei |
 |---|---|---|
-| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.41** | `Home-Lab_Roadmap_Gesamt.pdf` |
-| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.41** | `Home-Lab_Roadmap_Befehle.md` |
+| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.42** | `Home-Lab_Roadmap_Gesamt.pdf` |
+| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.42** | `Home-Lab_Roadmap_Befehle.md` |
 
 > **Hinweis:** Beide Dateien haben denselben Inhalt – das PDF wird aus dem Markdown erzeugt (`md2pdf.py`). Das frühere, separat gepflegte Übersichts-PDF (`Home-Lab_Roadmap.pdf`, v1.0.0) wurde zugunsten des gemeinsamen Dokuments eingestellt.
 
@@ -40,6 +40,7 @@
 | v1.4.39 | Gesamt (md+pdf) | 2026-11-23 | 2.10 ROOT CAUSE: Netzteil nur 5 V/1 A = 5 W (Scan braucht ~9 W, Spec 5 V/3 A) → Ready ok, Scan hängt rc=124; Fix: SA-AD-001 (LK-1001CEU, 5 V/3 A) am DC-Jack oder USB-C-PD-Hub mit 5 V/3 A-Downstream; dann Power-Cycle + Scan-Test |
 | v1.4.40 | Gesamt (md+pdf) | 2026-11-23 | 2.10 Warnhinweis: DC-Eingang ADS-1300 nur 5 V — 19-V-Netzteil nicht anschließen (Gerät sofort zerstört); nur SA-AD-001 bzw. passendes 5 V/3 A-Netzteil |
 | v1.4.41 | Gesamt (md+pdf) | 2026-11-23 | 2.10 Schritt 7 konkret: brscan-skey-0.3.1-2.deb (dlf006652) im CT 102, scantofile.sh → scan.sh, systemd-Service brscan-skey für Autostart; Taste 1 am ADS-1300 → Scan in Consume |
+| v1.4.42 | Gesamt (md+pdf) | 2026-11-23 | 2.10: brscan-skey installiert (Fallback-URL → 0.2.4-1), scantofile.sh→scan.sh, Service aktiv+enabled; NRestarts checken (ggf. Type=forking); Tasten-Test erst mit 5 V/3 A-Netzteil |
 | v1.4.32 | Gesamt (md+pdf) | 2026-11-23 | Inventar: ASRock B550M-ITX/ac + Ryzen 7 5700G + 32GB erfasst; Board-USB-C ohne PD -> Scanner braucht AC-Adapter |
 | v1.4.31 | Gesamt (md+pdf) | 2026-11-23 | 2.10: USB-Power-Diagnose ADS-1300 (>=15W noetig, Scan ~9W); Fix AC-Adapter/PD-Port; Mainboard per dmidecode ins Inventar |
 | v1.4.30 | Gesamt (md+pdf) | 2026-11-23 | 2.10: haengendes scanimage -> Power-Cycle (replug), timeout + SANE_USB_WORKAROUND=1, LED-Deutung |

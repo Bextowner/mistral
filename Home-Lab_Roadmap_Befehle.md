@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.41** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.42** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.41 (aktuell)** | 2026-11-23 | 2.10 Schritt 7 konkretisiert: brscan-skey-0.3.1-2.amd64.deb (dlf006652) im CT 102 installieren, scantofile.sh -> scan.sh umbiegen, systemd-Service fuer Autostart; Taste 1 am ADS-1300 startet dann Scan -> Consume — Details in Schritt 7 |
+> | **v1.4.42 (aktuell)** | 2026-11-23 | 2.10: brscan-skey installiert (Fallback-URL lieferte 0.2.4-1), scantofile.sh->scan.sh, systemd-Service aktiv+enabled; Achtung Restart-Counter (ggf. Type=forking); Tasten-Test erst mit 5V/3A-Netzteil sinnvoll (5W-PSU -> haengt auch der Tastenscan) — Details in 2.10 |
+> | v1.4.41 | 2026-11-23 | 2.10 Schritt 7 konkretisiert: brscan-skey-0.3.1-2.amd64.deb (dlf006652) im CT 102 installieren, scantofile.sh -> scan.sh umbiegen, systemd-Service fuer Autostart; Taste 1 am ADS-1300 startet dann Scan -> Consume — Details in Schritt 7 |
 > | v1.4.40 | 2026-11-23 | 2.10 SICHERHEIT: DC-Eingang des ADS-1300 NUR 5V — 19V-Netzteil NICHT anschliessen, zerstoert das Geraet sofort (Brother: nur SA-AD-001/passendes 5V/3A-Netzteil). Gilt ab v1.4.39-Root-Cause (5W-PSU zu schwach fürs Scannen) — Details in 2.10 |
 > | v1.4.39 | 2026-11-23 | 2.10 ROOT CAUSE: gefundenes Netzteil nur 5V/1A=5W — Scannen braucht ~9W DC (Brother-Spec 5V/3A=15W), Ready (4W) ging -> Enumerierung ok, Scan haengt (rc=124). Fix: SA-AD-001 aus LK-1001CEU (5V/3A) am DC-Jack ODER USB-C-PD-Hub mit 5V/3A-Downstream; danach Power-Cycle + Scan-Test — Details in 2.10 |
 > | v1.4.38 | 2026-11-23 | 2.10: Minimal-Scan (PNM) auch rc=124 -> nicht PDF/300dpi; Scan-Taste 1 -> orange LED (Scan-to-PC schlaegt fehl). Naechstes: pkill scanimage, PSU-Label pruefen (5V/3A?), bMaxPower, komplettes Power-Cycle (DC+USB), Vorlage im ADF, dmesg -w WAEHREND des Scans (Device-Reset/over-current?) — Details in 2.10 |
@@ -1108,6 +1109,10 @@ pct exec 102 -- systemctl enable --now brscan-skey.service
 pct exec 102 -- systemctl status brscan-skey.service --no-pager
 pct exec 102 -- brscan-skey -l          # Geraet registriert?
 # Test: Vorlage in ADF legen, Taste 1 am Geraet druecken -> PDF landet in /mnt/paperless/consume
+# v1.4.42 Status: installiert via Fallback-URL (brscan-skey-0.2.4-1), Service aktiv+enabled.
+#   Kontrolle: pct exec 102 -- brscan-skey -l   |   pct exec 102 -- systemctl show brscan-skey.service -p NRestarts
+#   (bei Restart-Loop: Type=forking in der Unit setzen — 0.2.4 daemonisiert evtl.)
+#   Tasten-Test erst mit 5V/3A-Netzteil (5W-PSU: Tastenscan haengt wie CLI-Scan!)
 # manuell/Cron weiter moeglich: pct exec 102 -- /usr/local/bin/scan.sh
 ```
 
@@ -1174,6 +1179,8 @@ pct exec 102 -- brscan-skey -l          # Geraet registriert?
 > - **Fix:** Netzteil mit **5 V/3 A (15 W)** an die DC-Buchse — offiziell **SA-AD-001 aus dem LK-1001CEU** (~25–30 €) — ODER **USB-C-PD-Hub** (PD-Netzteil ≥30 W am Hub-Eingang, Scanner per C-C am Hub, Hub per A/C am Server; Hub muss am Downstream-Port 5 V/3 A liefern) — ODER jedes 5 V/3 A-Netzteil mit passendem Hohlstecker (Polarität/Stecker des SA-AD-001 beachten!).
 > - Danach: komplettes Power-Cycle (USB+DC ab, 10 s, DC zuerst, LED **grün**, dann USB), Vorlage im ADF, Scan-Test mit `dmesg -w` parallel → erwartet **rc=0**, PDF in `/mnt/paperless/consume`, WebUI 195 → 196.
 > - ⚠️ **Nur 5 V an die DC-Buchse!** Ein 19-V-Netzteil (z. B. Laptop 19 V/2,19 A ≈ 42 W) **zerstört den Scanner sofort** (4-fache Überspannung). Brother-Handbuch: nur das offizielle SA-AD-001 bzw. ein exakt passendes **5 V/3 A**-Netzteil verwenden — „Verwendung nicht unterstützter Netzteile kann zu Schäden am Produkt führen".
+>
+> **v1.4.42 – brscan-skey installiert (Status):** Paket kam via Fallback-URL (`pub/com/linux/linux/packages/brscan-skey-0.2.4-1.amd64.deb`), `scantofile.sh` → `scan.sh`, systemd-Service `brscan-skey.service` **aktiv + enabled**. Kontrollen: `pct exec 102 -- brscan-skey -l` (Gerät gelistet?) und `systemctl show brscan-skey.service -p NRestarts` — bei Restart-Loop `Type=forking` setzen. **Tasten-Test erst nach 5 V/3 A-Netzteil** — mit dem 5-W-PSU hängt auch der Tastenscan (gleiche Stromversorgung wie CLI).
 
 ### ✔ Abschlusstest Phase 2
 
