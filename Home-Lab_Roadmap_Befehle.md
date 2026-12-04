@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.36** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.37** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.36 (aktuell)** | 2026-11-23 | 2.10: dmesg-Analyse — ADS-1300 wechselt PID 0706<->0709 (0709 = Mass-Storage-Modus bei eingestecktem USB-Stick -> Stick rausnehmen!); jeder Replug an usb 2-2 (Gen2/C-Port) mit error -71 (EPROTO, instabile Enumerierung). Naechstes: C-A-Kabel an schwarzen USB-2.0-A-Port + gutes Datenkabel + PSU am DC — Details in 2.10 |
+> | **v1.4.37 (aktuell)** | 2026-11-23 | 2.10: USB-2.0-A-Port (usb 1-4, high-speed, KEIN error -71) -> sauber enumeriert 0706, Symlink da, brother4:bus1;dev4 erkannt — Scan aber weiterhin rc=124. Naechstes: haengende scanimage-Prozesse killen, komplettes Power-Cycle (DC+USB), Vorlage im ADF, LED gruen pruefen, Minimal-Scan (PNM) zuerst, dmesg -w waehrend Scan — Details in 2.10 |
+> | v1.4.36 | 2026-11-23 | 2.10: dmesg-Analyse — ADS-1300 wechselt PID 0706<->0709 (0709 = Mass-Storage-Modus bei eingestecktem USB-Stick -> Stick rausnehmen!); jeder Replug an usb 2-2 (Gen2/C-Port) mit error -71 (EPROTO, instabile Enumerierung). Naechstes: C-A-Kabel an schwarzen USB-2.0-A-Port + gutes Datenkabel + PSU am DC — Details in 2.10 |
 > | v1.4.35 | 2026-11-23 | 2.10: PSU am DC-Jack, aber Scan mit C-C am Server weiterhin rc=124; dmesg: Geraet als SuperSpeed auf usb 2-2 (USB3-Port). Naechster Schritt: C-A-Kabel an USB-A (moeglichst USB2.0) + PSU am DC (LK-1001C-Verkabelung), Power-Cycle, Scan mit timeout + SANE_USB_WORKAROUND=1 — Details in 2.10 |
 > | v1.4.34 | 2026-11-23 | 2.10: LED-Deutung ADS-1300 (Brother-Handbuch): orange Fehler-LED am Ausrufezeichen bei USB-C = "USB-Strom unzureichend" (<15W am Port). Netzteil SA-AD-001 am DC-Flachstecker (NICHT USB-C) + USB-C-Datenkabel gleichzeitig; Scan-to-Stick mit Netzteil bestanden — Details in 2.10 |
 > | v1.4.33 | 2026-11-23 | 2.10: ADS-1300-Anschluesse geklaert (USB-C=Gerät Daten+5V/3A, USB-A=nur Host f. Stick) -> Daten/Strom ueber 2 Kabel unmoeglich; Fix: Brother LK-1001CEU (SA-AD-001 am DC-Eingang + C-A-Kabel an USB-A) — Details in 2.10 |
@@ -1057,6 +1058,7 @@ pct exec 102 -- /usr/local/bin/scan.sh
 # v1.4.34: orange Fehler-LED (Ausrufezeichen) bei USB-C am Server = "USB-Strom unzureichend" -> Netzteil dauerhaft am DC-Flachstecker, USB-C nur Daten!
 # v1.4.35: PSU am DC-Jack, C-C an Server -> weiterhin rc=124 (dmesg: SuperSpeed usb 2-2). Naechstes: C-A-Kabel an USB-A (moeglichst USB2.0) + PSU am DC, Power-Cycle, SANE_USB_WORKAROUND=1.
 # v1.4.36: PID-Wechsel 0706<->0709 (USB-Stick im Host-Port = Mass-Storage-Modus!) + error -71 an usb 2-2 -> C-A-Kabel an USB-2.0-A-Port, gutes Datenkabel, KEIN Stick, PSU am DC.
+# v1.4.37: USB-2.0-Port usb 1-4 sauber (kein -71), brother4:bus1;dev4 erkannt, Scan aber rc=124 -> pkill scanimage, Power-Cycle (DC+USB), Vorlage im ADF, LED gruen, Minimal-PNM-Scan zuerst.
 pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Paperless importiert (WebUI checken)
 ```
 
@@ -1112,6 +1114,11 @@ pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Pap
 > - Jeder Replug an **usb 2-2** (10G-Gen2-Port / rear USB-C) zeigt `Device not responding to setup address` und `device not accepting address …, error -71` (EPROTO) — die Enumerierung an diesem Port ist **instabil** (Kabel/Port-Signal; Verdacht: charge-only C-C-Kabel ohne saubere Datenleitungen).
 > - **Nächster Schritt:** C→A-Kabel in einen **schwarzen USB-2.0-A-Port** (`lsusb -t`: Bus mit **480M**, nicht 10000M), kurzes gutes **Datenkabel** (kein reines Ladekabel), PSU bleibt an der DC-Buchse, **kein Stick** im Scanner.
 > - Kontrolle nach dem Stecken: `lsusb | grep -i brother` → muss `04f9:0706` zeigen und **ohne error -71** enumerieren; `ls -l /dev/brother-ads1300` (udev-Symlink); `pct exec 102 -- scanimage -L` → `brother4:…`; dann Scan-Test `timeout 90 env SANE_USB_WORKAROUND=1 scanimage -d "$DEV" --format=pdf …` → erwartet **rc=0** und PDF in `/mnt/paperless/consume`.
+>
+> **v1.4.37 – USB-2.0-Port sauber, Scan hängt trotzdem (rc=124):**
+> - An **usb 1-4 (Bus 001, 480M, high-speed)** enumeriert der Scanner **ohne error -71** als `04f9:0706`; Symlink `/dev/brother-ads1300 -> bus/usb/001/005` vorhanden; `scanimage -L` → `brother4:bus1;dev4`. → Port 2-2 (rear USB-C/Gen2) war mitursächlich für die -71-Fehler; **USB-2.0-A-Port + C-A-Kabel + PSU am DC ist die richtige Verkabelung** (port-unabhängig dank VID:PID-Symlink).
+> - Scan hängt aber weiterhin (rc=124) → Verdacht: **hängende scanimage-Prozesse** aus früheren Timeouts (halten das Device), und/oder Gerät im Fehlerzustand (LED orange = ADF leer / Deckel offen / Stau — **Vorlage einlegen!**), und/oder Gerät braucht nach den PID-Wechseln ein komplettes Power-Cycle.
+> - Vorgehen: 1) `pct exec 102 -- pkill -9 scanimage` 2) USB-Kabel **und** DC-Netzteil abziehen, 10 s warten, DC zuerst anschließen, LED **grün** abwarten, dann USB-A-Kabel 3) Vorlage in ADF legen 4) Minimal-Scan zuerst: `timeout 60 scanimage -d "$DEV" --format=pnm -o /tmp/t.pnm` 5) bei Hang: `dmesg -w` auf dem Host live beobachten 6) erst dann voller PDF-Scan nach `/mnt/paperless/consume`.
 
 ### ✔ Abschlusstest Phase 2
 
