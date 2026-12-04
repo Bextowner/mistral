@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.38** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.39** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.38 (aktuell)** | 2026-11-23 | 2.10: Minimal-Scan (PNM) auch rc=124 -> nicht PDF/300dpi; Scan-Taste 1 -> orange LED (Scan-to-PC schlaegt fehl). Naechstes: pkill scanimage, PSU-Label pruefen (5V/3A?), bMaxPower, komplettes Power-Cycle (DC+USB), Vorlage im ADF, dmesg -w WAEHREND des Scans (Device-Reset/over-current?) — Details in 2.10 |
+> | **v1.4.39 (aktuell)** | 2026-11-23 | 2.10 ROOT CAUSE: gefundenes Netzteil nur 5V/1A=5W — Scannen braucht ~9W DC (Brother-Spec 5V/3A=15W), Ready (4W) ging -> Enumerierung ok, Scan haengt (rc=124). Fix: SA-AD-001 aus LK-1001CEU (5V/3A) am DC-Jack ODER USB-C-PD-Hub mit 5V/3A-Downstream; danach Power-Cycle + Scan-Test — Details in 2.10 |
+> | v1.4.38 | 2026-11-23 | 2.10: Minimal-Scan (PNM) auch rc=124 -> nicht PDF/300dpi; Scan-Taste 1 -> orange LED (Scan-to-PC schlaegt fehl). Naechstes: pkill scanimage, PSU-Label pruefen (5V/3A?), bMaxPower, komplettes Power-Cycle (DC+USB), Vorlage im ADF, dmesg -w WAEHREND des Scans (Device-Reset/over-current?) — Details in 2.10 |
 > | v1.4.37 | 2026-11-23 | 2.10: USB-2.0-A-Port (usb 1-4, high-speed, KEIN error -71) -> sauber enumeriert 0706, Symlink da, brother4:bus1;dev4 erkannt — Scan aber weiterhin rc=124. Naechstes: haengende scanimage-Prozesse killen, komplettes Power-Cycle (DC+USB), Vorlage im ADF, LED gruen pruefen, Minimal-Scan (PNM) zuerst, dmesg -w waehrend Scan — Details in 2.10 |
 > | v1.4.36 | 2026-11-23 | 2.10: dmesg-Analyse — ADS-1300 wechselt PID 0706<->0709 (0709 = Mass-Storage-Modus bei eingestecktem USB-Stick -> Stick rausnehmen!); jeder Replug an usb 2-2 (Gen2/C-Port) mit error -71 (EPROTO, instabile Enumerierung). Naechstes: C-A-Kabel an schwarzen USB-2.0-A-Port + gutes Datenkabel + PSU am DC — Details in 2.10 |
 > | v1.4.35 | 2026-11-23 | 2.10: PSU am DC-Jack, aber Scan mit C-C am Server weiterhin rc=124; dmesg: Geraet als SuperSpeed auf usb 2-2 (USB3-Port). Naechster Schritt: C-A-Kabel an USB-A (moeglichst USB2.0) + PSU am DC (LK-1001C-Verkabelung), Power-Cycle, Scan mit timeout + SANE_USB_WORKAROUND=1 — Details in 2.10 |
@@ -1061,6 +1062,7 @@ pct exec 102 -- /usr/local/bin/scan.sh
 # v1.4.36: PID-Wechsel 0706<->0709 (USB-Stick im Host-Port = Mass-Storage-Modus!) + error -71 an usb 2-2 -> C-A-Kabel an USB-2.0-A-Port, gutes Datenkabel, KEIN Stick, PSU am DC.
 # v1.4.37: USB-2.0-Port usb 1-4 sauber (kein -71), brother4:bus1;dev4 erkannt, Scan aber rc=124 -> pkill scanimage, Power-Cycle (DC+USB), Vorlage im ADF, LED gruen, Minimal-PNM-Scan zuerst.
 # v1.4.38: auch PNM-Minimal-Scan rc=124; Scan-Taste 1 -> orange LED. -> pkill scanimage, PSU-Label (5V/3A), bMaxPower, Power-Cycle DC+USB, Vorlage im ADF, dmesg -w waehrend Scan (Reset/over-current?).
+# v1.4.39 ROOT CAUSE: Netzteil nur 5V/1A=5W (Scan braucht ~9W, Spec 5V/3A=15W) -> Scan haengt. Fix: SA-AD-001 (LK-1001CEU, 5V/3A) am DC-Jack ODER PD-Hub mit 5V/3A-Downstream.
 pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Paperless importiert (WebUI checken)
 ```
 
@@ -1127,6 +1129,12 @@ pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Pap
 > - Scan-Taste 1 am Gerät → orange LED = Scan-to-PC-Versuch schlägt fehl (brscan-skey nicht installiert) — kosmetisch, zeigt aber: auch geräteseitig hängt der Scan zum PC.
 > - Verdacht: Gerät bricht während des Scans zusammen (USB-Reset/over-current) ODER PSU zu schwach fürs Scannen ODER noch hängende scanimage-Prozesse halten das Device.
 > - Nächste Diagnose: 1) `pct exec 102 -- pkill -9 scanimage` 2) PSU-Label lesen (sollte **5 V/3 A** wie SA-AD-001 sein) + Host: `lsusb -v -d 04f9:0706 | grep -E 'bMaxPower|bcdUSB'` (was fordert das Gerät an?) 3) komplettes Power-Cycle (USB **und** DC ab, 10 s, DC zuerst, LED grün, dann USB), **Vorlage in ADF** 4) Scan starten und parallel `dmesg -w` auf dem Host: fliegt das Gerät mitten im Scan raus (disconnect/reset/over-current)? 5) Minimal-Scan ohne `SANE_USB_WORKAROUND`, ggf. `--mode Lineart --resolution 75` 6) optional brscan-skey installieren und Taste 1 testen (anderer Pfad Gerät→PC).
+>
+> **v1.4.39 – Root Cause: Netzteil zu schwach (5 V/1 A = 5 W):**
+> - Das vorhandene Netzteil liefert nur **5 W**. ADS-1300 laut Spec: **DC 5 V/3 A (15 W)**; realer Verbrauch: Ready ~4 W, **Scannen ~9 W**.
+> - 5 W reichen für Ready/Enumerierung (deshalb `lsusb`, udev-Symlink, `scanimage -L` ok) — aber **nicht fürs Scannen** → Scan startet und bricht ein, `scanimage` hängt (rc=124), Fehler-LED. USB-2.0-VBUS liefert zusätzlich max. 2,5 W (500 mA) — zusammen immer noch < 9 W.
+> - **Fix:** Netzteil mit **5 V/3 A (15 W)** an die DC-Buchse — offiziell **SA-AD-001 aus dem LK-1001CEU** (~25–30 €) — ODER **USB-C-PD-Hub** (PD-Netzteil ≥30 W am Hub-Eingang, Scanner per C-C am Hub, Hub per A/C am Server; Hub muss am Downstream-Port 5 V/3 A liefern) — ODER jedes 5 V/3 A-Netzteil mit passendem Hohlstecker (Polarität/Stecker des SA-AD-001 beachten!).
+> - Danach: komplettes Power-Cycle (USB+DC ab, 10 s, DC zuerst, LED **grün**, dann USB), Vorlage im ADF, Scan-Test mit `dmesg -w` parallel → erwartet **rc=0**, PDF in `/mnt/paperless/consume`, WebUI 195 → 196.
 
 ### ✔ Abschlusstest Phase 2
 
