@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.27** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.28** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.27 (aktuell)** | 2026-11-23 | 2.10: kaputte docker-inspect-Zeile repariert; Umzug verifiziert (Mounts korrekt nach up -d) |
+> | **v1.4.28 (aktuell)** | 2026-11-23 | 2.10 verifiziert: Daten auf /mnt/paperless (1000:1000), webserver healthy, 195 Dokumente sichtbar; old-appdata-Mv auf dem HOST (/bulk/documents/...) wg. unpriv. CT |
+> | v1.4.27 | 2026-11-23 | 2.10: kaputte docker-inspect-Zeile repariert; Umzug verifiziert (Mounts korrekt nach up -d) |
 > | v1.4.24 | 2026-11-23 | 2.10: Umzug per rsync auf dem HOST (nicht im unpriv. LXC — /mnt/paperless ist dort nobody:nogroup); Besitz landet korrekt als 1000:1000 im CT |
 > | v1.4.23 | 2026-11-23 | 2.10: rsync im LXC 102 nachinstallieren (apt-get install rsync), sonst "Failed to exec rsync" beim Umzug |
 > | v1.4.22 | 2026-11-23 | Phasen-Status klaergeschrieben: Phase 2 de facto erledigt (LXC auf bulk), Phase 3 offen; fehlende Datasets (bulk/paperless) werden ad hoc nachcreated |
@@ -1007,7 +1008,7 @@ pct exec 102 -- bash /tmp/install-sane.sh
 #     # v1.4.27 verifiziert nach up -d: /mnt/paperless/{consume,data,export} -> /usr/src/paperless/... ; /mnt/documents/media -> .../media (bleibt, Beschluss A)
 #     pct exec 102 -- docker inspect paperless-webserver-1 --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}'
 #     # erst nach erfolgreichem Test (WebUI ok, Dokumente sichtbar, Scan landet im Consume):
-#     pct exec 102 -- mv /mnt/documents/old-appdata /mnt/documents/old-appdata.bak-$(date +%F)   # Backup behalten, nicht loeschen!
+#     mv /bulk/documents/old-appdata /bulk/documents/old-appdata.bak-$(date +%F)   # v1.4.28: auf dem HOST (im unpriv. LXC: Permission denied)
 #   Danach scan.sh: OUT=/mnt/paperless/consume
 # v1.4.17: Consume-Pfad ERMITTELN, nicht raten! /usr/src/paperless/consume existiert im LXC nicht,
 # wenn Paperless als Docker-Container IM LXC laeuft (dann liegt consume auf LXC-Ebene, z. B. /opt/paperless/consume):
