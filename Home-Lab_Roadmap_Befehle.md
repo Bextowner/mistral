@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.15** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.16** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.15 (aktuell)** | 2026-11-23 | 2.10: Scanner verifiziert (brother4:bus2;dev2 ADS-1300 erkannt; dev 004->007 nach Replug transparent); scan.sh paste-sicher (single quotes) |
+> | **v1.4.16 (aktuell)** | 2026-11-23 | 2.10 Klarstellung: Consume-Ordner liegt bei Paperless (LXC 102 /usr/src/paperless/consume bzw. frueher appdata/paperless/consume), Nextcloud nur lesend via External Storage auf tank/documents |
+> | v1.4.15 | 2026-11-23 | 2.10: Scanner verifiziert (brother4:bus2;dev2 ADS-1300 erkannt; dev 004->007 nach Replug transparent); scan.sh paste-sicher (single quotes) |
 > | v1.4.14 | 2026-11-23 | 2.10: Login-Hinweis — LXC-Konsole (CT-Linux-Login) vs. Paperless-WebUI (Admin); Passwort-Reset via pct exec/manage.py changepassword |
 > | v1.4.13 | 2026-11-23 | 2.10: ganze usbfs (/dev/bus/usb) in CT mounten (libusb enumeriert das Verzeichnis, einzelner Node reicht nicht); brsaneconfig4 nur fuer Netzwerk — USB auto-detect per VID:PID; Diagnose ergaenzt |
 > | v1.4.12 | 2026-11-23 | 2.10: dll.conf-Fallback ohne doppelte Quotes (Paste-Problem) |
@@ -965,6 +966,11 @@ pct exec 102 -- bash /tmp/install-sane.sh
 #### Schritt 6 — Scan-Skript im LXC, Ziel = Consume-Verzeichnis
 
 ```bash
+# v1.4.16 Klarstellung (Historie geprüft): consume gehoert PAPERLESS, nicht Nextcloud!
+#   - Unraid-Aera: /mnt/user/appdata/paperless/consume (Paperless-Appdata)
+#   - Proxmox-LXC 102: /usr/src/paperless/consume (Container-Pfad des Paperless-Data-Volumes auf bulk/tank-paperless)
+#   - Nextcloud hat nur LESEND tank/documents via External Storage (Beschluss A/B); Scan-Ablage in den
+#     Consume-Bereich geht ueber diese External-Storage-Anbindung — der Ordner selbst bleibt Paperless'
 # Consume-Pfad im LXC bestimmen (paperless-ngx-Default: /usr/src/paperless/consume):
 pct exec 102 -- ls -ld /usr/src/paperless/consume
 # Scan-Skript anlegen:
