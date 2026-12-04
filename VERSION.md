@@ -4,8 +4,8 @@
 
 | Dokument | Aktuelle Version | Datei |
 |---|---|---|
-| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.39** | `Home-Lab_Roadmap_Gesamt.pdf` |
-| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.39** | `Home-Lab_Roadmap_Befehle.md` |
+| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.40** | `Home-Lab_Roadmap_Gesamt.pdf` |
+| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.40** | `Home-Lab_Roadmap_Befehle.md` |
 
 > **Hinweis:** Beide Dateien haben denselben Inhalt – das PDF wird aus dem Markdown erzeugt (`md2pdf.py`). Das frühere, separat gepflegte Übersichts-PDF (`Home-Lab_Roadmap.pdf`, v1.0.0) wurde zugunsten des gemeinsamen Dokuments eingestellt.
 
@@ -38,6 +38,7 @@
 | v1.4.37 | Gesamt (md+pdf) | 2026-11-23 | 2.10: USB-2.0-A-Port usb 1-4 sauber (high-speed, kein error -71), 0706 enumeriert, Symlink da, brother4:bus1;dev4 erkannt — Scan trotzdem rc=124 → pkill scanimage im CT, komplettes Power-Cycle (DC+USB), Vorlage im ADF, LED grün, Minimal-PNM-Scan zuerst, dmesg -w während Scan |
 | v1.4.38 | Gesamt (md+pdf) | 2026-11-23 | 2.10: auch PNM-Minimal-Scan rc=124 (nicht Format/Volumen); Scan-Taste 1 → orange LED (Scan-to-PC/brscan-skey fehlt) → nächste Diagnose: pkill scanimage, PSU-Label (5 V/3 A?), bMaxPower, Power-Cycle DC+USB, Vorlage im ADF, dmesg -w während Scan (Reset/over-current), ggf. ohne SANE_USB_WORKAROUND / Lineart 75 dpi |
 | v1.4.39 | Gesamt (md+pdf) | 2026-11-23 | 2.10 ROOT CAUSE: Netzteil nur 5 V/1 A = 5 W (Scan braucht ~9 W, Spec 5 V/3 A) → Ready ok, Scan hängt rc=124; Fix: SA-AD-001 (LK-1001CEU, 5 V/3 A) am DC-Jack oder USB-C-PD-Hub mit 5 V/3 A-Downstream; dann Power-Cycle + Scan-Test |
+| v1.4.40 | Gesamt (md+pdf) | 2026-11-23 | 2.10 Warnhinweis: DC-Eingang ADS-1300 nur 5 V — 19-V-Netzteil nicht anschließen (Gerät sofort zerstört); nur SA-AD-001 bzw. passendes 5 V/3 A-Netzteil |
 | v1.4.32 | Gesamt (md+pdf) | 2026-11-23 | Inventar: ASRock B550M-ITX/ac + Ryzen 7 5700G + 32GB erfasst; Board-USB-C ohne PD -> Scanner braucht AC-Adapter |
 | v1.4.31 | Gesamt (md+pdf) | 2026-11-23 | 2.10: USB-Power-Diagnose ADS-1300 (>=15W noetig, Scan ~9W); Fix AC-Adapter/PD-Port; Mainboard per dmidecode ins Inventar |
 | v1.4.30 | Gesamt (md+pdf) | 2026-11-23 | 2.10: haengendes scanimage -> Power-Cycle (replug), timeout + SANE_USB_WORKAROUND=1, LED-Deutung |

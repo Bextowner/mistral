@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.39** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.40** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.39 (aktuell)** | 2026-11-23 | 2.10 ROOT CAUSE: gefundenes Netzteil nur 5V/1A=5W — Scannen braucht ~9W DC (Brother-Spec 5V/3A=15W), Ready (4W) ging -> Enumerierung ok, Scan haengt (rc=124). Fix: SA-AD-001 aus LK-1001CEU (5V/3A) am DC-Jack ODER USB-C-PD-Hub mit 5V/3A-Downstream; danach Power-Cycle + Scan-Test — Details in 2.10 |
+> | **v1.4.40 (aktuell)** | 2026-11-23 | 2.10 SICHERHEIT: DC-Eingang des ADS-1300 NUR 5V — 19V-Netzteil NICHT anschliessen, zerstoert das Geraet sofort (Brother: nur SA-AD-001/passendes 5V/3A-Netzteil). Gilt ab v1.4.39-Root-Cause (5W-PSU zu schwach fürs Scannen) — Details in 2.10 |
+> | v1.4.39 | 2026-11-23 | 2.10 ROOT CAUSE: gefundenes Netzteil nur 5V/1A=5W — Scannen braucht ~9W DC (Brother-Spec 5V/3A=15W), Ready (4W) ging -> Enumerierung ok, Scan haengt (rc=124). Fix: SA-AD-001 aus LK-1001CEU (5V/3A) am DC-Jack ODER USB-C-PD-Hub mit 5V/3A-Downstream; danach Power-Cycle + Scan-Test — Details in 2.10 |
 > | v1.4.38 | 2026-11-23 | 2.10: Minimal-Scan (PNM) auch rc=124 -> nicht PDF/300dpi; Scan-Taste 1 -> orange LED (Scan-to-PC schlaegt fehl). Naechstes: pkill scanimage, PSU-Label pruefen (5V/3A?), bMaxPower, komplettes Power-Cycle (DC+USB), Vorlage im ADF, dmesg -w WAEHREND des Scans (Device-Reset/over-current?) — Details in 2.10 |
 > | v1.4.37 | 2026-11-23 | 2.10: USB-2.0-A-Port (usb 1-4, high-speed, KEIN error -71) -> sauber enumeriert 0706, Symlink da, brother4:bus1;dev4 erkannt — Scan aber weiterhin rc=124. Naechstes: haengende scanimage-Prozesse killen, komplettes Power-Cycle (DC+USB), Vorlage im ADF, LED gruen pruefen, Minimal-Scan (PNM) zuerst, dmesg -w waehrend Scan — Details in 2.10 |
 > | v1.4.36 | 2026-11-23 | 2.10: dmesg-Analyse — ADS-1300 wechselt PID 0706<->0709 (0709 = Mass-Storage-Modus bei eingestecktem USB-Stick -> Stick rausnehmen!); jeder Replug an usb 2-2 (Gen2/C-Port) mit error -71 (EPROTO, instabile Enumerierung). Naechstes: C-A-Kabel an schwarzen USB-2.0-A-Port + gutes Datenkabel + PSU am DC — Details in 2.10 |
@@ -1063,6 +1064,7 @@ pct exec 102 -- /usr/local/bin/scan.sh
 # v1.4.37: USB-2.0-Port usb 1-4 sauber (kein -71), brother4:bus1;dev4 erkannt, Scan aber rc=124 -> pkill scanimage, Power-Cycle (DC+USB), Vorlage im ADF, LED gruen, Minimal-PNM-Scan zuerst.
 # v1.4.38: auch PNM-Minimal-Scan rc=124; Scan-Taste 1 -> orange LED. -> pkill scanimage, PSU-Label (5V/3A), bMaxPower, Power-Cycle DC+USB, Vorlage im ADF, dmesg -w waehrend Scan (Reset/over-current?).
 # v1.4.39 ROOT CAUSE: Netzteil nur 5V/1A=5W (Scan braucht ~9W, Spec 5V/3A=15W) -> Scan haengt. Fix: SA-AD-001 (LK-1001CEU, 5V/3A) am DC-Jack ODER PD-Hub mit 5V/3A-Downstream.
+# v1.4.40 WARNUNG: DC-Eingang NUR 5V! 19V-Netzteil NICHT anschliessen — zerstoert das Geraet sofort. Nur 5V/3A (SA-AD-001) bzw. PD-Hub.
 pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Paperless importiert (WebUI checken)
 ```
 
@@ -1135,6 +1137,7 @@ pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Pap
 > - 5 W reichen für Ready/Enumerierung (deshalb `lsusb`, udev-Symlink, `scanimage -L` ok) — aber **nicht fürs Scannen** → Scan startet und bricht ein, `scanimage` hängt (rc=124), Fehler-LED. USB-2.0-VBUS liefert zusätzlich max. 2,5 W (500 mA) — zusammen immer noch < 9 W.
 > - **Fix:** Netzteil mit **5 V/3 A (15 W)** an die DC-Buchse — offiziell **SA-AD-001 aus dem LK-1001CEU** (~25–30 €) — ODER **USB-C-PD-Hub** (PD-Netzteil ≥30 W am Hub-Eingang, Scanner per C-C am Hub, Hub per A/C am Server; Hub muss am Downstream-Port 5 V/3 A liefern) — ODER jedes 5 V/3 A-Netzteil mit passendem Hohlstecker (Polarität/Stecker des SA-AD-001 beachten!).
 > - Danach: komplettes Power-Cycle (USB+DC ab, 10 s, DC zuerst, LED **grün**, dann USB), Vorlage im ADF, Scan-Test mit `dmesg -w` parallel → erwartet **rc=0**, PDF in `/mnt/paperless/consume`, WebUI 195 → 196.
+> - ⚠️ **Nur 5 V an die DC-Buchse!** Ein 19-V-Netzteil (z. B. Laptop 19 V/2,19 A ≈ 42 W) **zerstört den Scanner sofort** (4-fache Überspannung). Brother-Handbuch: nur das offizielle SA-AD-001 bzw. ein exakt passendes **5 V/3 A**-Netzteil verwenden — „Verwendung nicht unterstützter Netzteile kann zu Schäden am Produkt führen".
 
 ### ✔ Abschlusstest Phase 2
 
