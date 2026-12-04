@@ -4,8 +4,8 @@
 
 | Dokument | Aktuelle Version | Datei |
 |---|---|---|
-| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.6** | `Home-Lab_Roadmap_Gesamt.pdf` |
-| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.6** | `Home-Lab_Roadmap_Befehle.md` |
+| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.7** | `Home-Lab_Roadmap_Gesamt.pdf` |
+| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.7** | `Home-Lab_Roadmap_Befehle.md` |
 
 > **Hinweis:** Beide Dateien haben denselben Inhalt – das PDF wird aus dem Markdown erzeugt (`md2pdf.py`). Das frühere, separat gepflegte Übersichts-PDF (`Home-Lab_Roadmap.pdf`, v1.0.0) wurde zugunsten des gemeinsamen Dokuments eingestellt.
 
@@ -31,6 +31,7 @@
 | v1.3.0 | Gesamt (md+pdf) | 2026-11-23 | Beschluss „kein Tailscale" (WireGuard auf UDM = einziger Remote-Zugang); Phase-1-Review: Backends bis Phase 2 auf Unraid + Firewall-Regel 2 temporär, NPM-Admin per SSH-Tunnel, CrowdSec-Log-Mount korrigiert, restic-Zugang Futro ergänzt |
 | v1.4.0 | Gesamt (md+pdf) | 2026-11-23 | Neue Phase 4: KI-Portal Homeserver (VM ki-portal in KI-VLAN 50, MCP-Gateway für Proxmox- + HA-API mit Minimalrecht-Tokens, vpn-only, Audit-Log, Freigabe für destructive Ops) |
 | v1.4.1 | Gesamt (md+pdf) | 2026-11-23 | NEU 2.10: Scanner-Durchreichung Brother ADS-1300 (USB) → Paperless — udev-Symlink `/dev/brother-ads1300` (port-unabhängig), brscan4, Scan-Sidecar → Consume, LXC-Passthrough nach Phase 2 |
+| v1.4.7 | Gesamt (md+pdf) | 2026-11-23 | 2.10: pct restart -> pct reboot korrigiert |
 | v1.4.6 | Gesamt (md+pdf) | 2026-11-23 | 2.10: udev groupadd scanner + trigger --action=add + udevadm test Diagnose |
 | v1.4.5 | Gesamt (md+pdf) | 2026-11-23 | 2.10: root auf pve hat kein sudo — Host-Befehle ohne sudo, Hinweis ergänzt |
 | v1.4.4 | Gesamt (md+pdf) | 2026-11-23 | 2.10: Paperless-LXC CTID 102 eingetragen |

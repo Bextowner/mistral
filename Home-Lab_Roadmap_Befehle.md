@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.6** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.7** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.6 (aktuell)** | 2026-11-23 | 2.10 Schritt 2: groupadd scanner + udevadm trigger --action=add + Diagnose (udevadm test), falls Symlink fehlt |
+> | **v1.4.7 (aktuell)** | 2026-11-23 | 2.10: `pct restart` -> `pct reboot` korrigiert (Kommando existiert so nicht) |
+> | v1.4.6 | 2026-11-23 | 2.10 Schritt 2: groupadd scanner + udevadm trigger --action=add + Diagnose (udevadm test), falls Symlink fehlt |
 > | v1.4.5 | 2026-11-23 | 2.10: Hinweis ergänzt — auf pve als root ohne `sudo` arbeiten (Proxmox hat kein sudo); Host-Befehle in 2.10 ohne sudo |
 > | v1.4.4 | 2026-11-23 | 2.10: Paperless-LXC = CTID 102 eingetragen |
 > | v1.4.3 | 2026-11-23 | 2.10: USB-ID des ADS-1300 eingetragen (VID:PID 04f9:0706, erfasst via lsusb); Serial in udev-Regel optional |
@@ -871,7 +872,7 @@ grep -i error /var/log/restic.log | tail   # Hetzner-Backup fehlerfrei?
 
 **Ist-Zustand (v1.4.2):** Paperless läuft bereits als **LXC auf Proxmox** (`<SRV_IP>`); Unraid ist abgeschaltet (Alt-Platten werden später in Phase 3.4 eingehängt). Der Scanner hängt an einem USB-Port des Proxmox-Hosts. Paperless-ngx scannt nicht selbst: Der Scanner wird in den Paperless-LXC **durchgereicht**, dort scannt `scanimage` (SANE + Brother-brscan4) und schreibt das PDF direkt in das **Consume-Verzeichnis** — Paperless importiert automatisch (Philosophie A).
 
-**Port-Wechsel (Kernproblem):** `/dev/bus/usb/<bus>/<dev>` ändert sich bei jedem Umstecken/Reboot. Abhilfe: **stabile udev-Adresse** `/dev/brother-ads1300` (Match auf VID:PID 04f9:0706). Nach einem Port-Wechsel nur `pct restart 102` — sonst keine Konfig-Änderung nötig.
+**Port-Wechsel (Kernproblem):** `/dev/bus/usb/<bus>/<dev>` ändert sich bei jedem Umstecken/Reboot. Abhilfe: **stabile udev-Adresse** `/dev/brother-ads1300` (Match auf VID:PID 04f9:0706). Nach einem Port-Wechsel nur `pct reboot 102` — sonst keine Konfig-Änderung nötig.
 
 > **Hinweis (v1.4.5):** Auf dem Proxmox-Host wird als **root** gearbeitet — dort ist `sudo` NICHT installiert. Host-Befehle in diesem Abschnitt daher ohne `sudo` ausführen (bereits angepasst). Im LXC wird weiter mit `pct exec 102 -- …` gearbeitet.
 
@@ -911,7 +912,7 @@ tee -a /etc/pve/lxc/102.conf <<'EOF'
 lxc.cgroup2.devices.allow: c 189:* rwm
 lxc.mount.entry: /dev/brother-ads1300 dev/brother-ads1300 none bind,create=file,optional
 EOF
-pct restart 102
+pct reboot 102
 pct exec 102 -- ls -l /dev/brother-ads1300    # Kontrolle: Symlink im CT sichtbar
 # Fallback, falls der Symlink-Mount im unprivileged CT nicht greift: gesamte usbfs durchreichen
 #   lxc.mount.entry: /dev/bus/usb dev/bus/usb none bind,create=dir,optional
@@ -959,7 +960,7 @@ pct exec 102 -- ls -lt /usr/src/paperless/consume | head   # PDF da? -> Paperles
 #### Schritt 8 — Verhalten bei Port-Wechsel / Replug
 
 - Symlink `/dev/brother-ads1300` bleibt stabil (Match auf VID/PID/Serial, nicht auf Port)
-- nach Umstecken: `pct restart 102` (mount löst die neue bus/dev-Nummer beim Start auf)
+- nach Umstecken: `pct reboot 102` (mount löst die neue bus/dev-Nummer beim Start auf)
 - Kontrolle: `pct exec 102 -- scanimage -L`
 
 #### ✔ Abschlusstest Scanner (2.10)
@@ -967,7 +968,7 @@ pct exec 102 -- ls -lt /usr/src/paperless/consume | head   # PDF da? -> Paperles
 - [ ] Host: `ls -l /dev/brother-ads1300` vorhanden; CT: `pct exec 102 -- ls -l /dev/brother-ads1300` sichtbar
 - [ ] `pct exec 102 -- scanimage -L` zeigt `brother4:... ADS-1300`
 - [ ] Test-Scan landet im Consume und wird von Paperless importiert (WebUI)
-- [ ] Nach Port-Wechsel + `pct restart 102` funktioniert der Scan ohne Konfig-Änderung
+- [ ] Nach Port-Wechsel + `pct reboot 102` funktioniert der Scan ohne Konfig-Änderung
 - [ ] `/etc/pve/lxc/102.conf` ist im vzdump/CT-Backup enthalten
 
 > **Historisch (v1.4.1, nur falls Unraid temporär doch wieder laufen sollte):** Docker-Sidecar auf Unraid mit `devices: [/dev/brother-ads1300:/dev/brother-ads1300]`, gleicher udev-Symlink auf dem Unraid-Host, Scan schreibt in `/mnt/user/appdata/paperless/consume`, nach Replug `docker restart scanner`.
