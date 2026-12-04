@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.28** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.29** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.28 (aktuell)** | 2026-11-23 | 2.10 verifiziert: Daten auf /mnt/paperless (1000:1000), webserver healthy, 195 Dokumente sichtbar; old-appdata-Mv auf dem HOST (/bulk/documents/...) wg. unpriv. CT |
+> | **v1.4.29 (aktuell)** | 2026-11-23 | 2.10: Troubleshooting orange blinkende LED am ADS-1300 = Fehler (Stau/Deckel/ADF leer) -> scanimage haengt; LED blau = bereit |
+> | v1.4.28 | 2026-11-23 | 2.10 verifiziert: Daten auf /mnt/paperless (1000:1000), webserver healthy, 195 Dokumente sichtbar; old-appdata-Mv auf dem HOST (/bulk/documents/...) wg. unpriv. CT |
 > | v1.4.27 | 2026-11-23 | 2.10: kaputte docker-inspect-Zeile repariert; Umzug verifiziert (Mounts korrekt nach up -d) |
 > | v1.4.24 | 2026-11-23 | 2.10: Umzug per rsync auf dem HOST (nicht im unpriv. LXC — /mnt/paperless ist dort nobody:nogroup); Besitz landet korrekt als 1000:1000 im CT |
 > | v1.4.23 | 2026-11-23 | 2.10: rsync im LXC 102 nachinstallieren (apt-get install rsync), sonst "Failed to exec rsync" beim Umzug |
@@ -1026,6 +1027,9 @@ EOS
 chmod +x /usr/local/bin/scan.sh'
 # Test-Scan:
 pct exec 102 -- /usr/local/bin/scan.sh
+# v1.4.29 Troubleshooting: orange LED blinkt am ADS-1300 = Fehlerzustand (Stau / Deckel offen / ADF leer)
+#   -> scanimage haengt dann, kein PDF. Beheben (Stau entfernen, Deckel schliessen, Blatt einlegen),
+#   LED muss blau durchgehend leuchten. Diagnose: pct exec 102 -- scanimage -L   und  dmesg | tail -20 (Host)
 pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Paperless importiert (WebUI checken)
 ```
 
