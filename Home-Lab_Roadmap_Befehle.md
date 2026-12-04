@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.9** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.10** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.9 (aktuell)** | 2026-11-23 | 2.10 Schritt 5: brscan4-deb-URL konkretisiert (dlf105200, brscan4-0.4.11-1.amd64.deb) |
+> | **v1.4.10 (aktuell)** | 2026-11-23 | 2.10 Schritt 5: Skript via pct push statt pct exec bash -c (offene Quote beim Pasten) |
+> | v1.4.9 | 2026-11-23 | 2.10 Schritt 5: brscan4-deb-URL konkretisiert (dlf105200, brscan4-0.4.11-1.amd64.deb) |
 > | v1.4.8 | 2026-11-23 | 2.10: udev MODE=0666 (unpriv. LXC: host-root = nobody, sonst EACCES beim Scan); verifiziert: Symlink hostseitig OK, im CT 102 als 189,131 sichtbar |
 > | v1.4.7 | 2026-11-23 | 2.10: `pct restart` -> `pct reboot` korrigiert (Kommando existiert so nicht) |
 > | v1.4.6 | 2026-11-23 | 2.10 Schritt 2: groupadd scanner + udevadm trigger --action=add + Diagnose (udevadm test), falls Symlink fehlt |
@@ -928,14 +929,19 @@ pct exec 102 -- ls -l /dev/brother-ads1300    # Kontrolle: Symlink im CT sichtba
 #### Schritt 5 — SANE + Brother-Treiber IM LXC installieren
 
 ```bash
-pct exec 102 -- bash -c '
-  apt-get update && apt-get install -y sane-utils libsane libsane-extras wget ca-certificates
-  wget -q -O /tmp/brscan4.deb https://download.brother.com/welcome/dlf105200/brscan4-0.4.11-1.amd64.deb   # brscan4 0.4.11-1 (Ads-1300), verifiziert v1.4.9
-  dpkg -i --force-all /tmp/brscan4.deb
-  ln -sf /usr/lib64/sane/libsane-brother*.so* /usr/lib/x86_64-linux-gnu/sane/ 2>/dev/null || true
-  brsaneconfig4 -a name=ADS1300 model=ADS-1300 usb 04f9 0706   # Registrierung per VID+PID: bus/dev egal
-  scanimage -L                                       # -> device `brother4:...` is a Brother ADS-1300
-'
+# v1.4.10: Skript per pct push statt verschachtelter Quotes (pct exec bash -c '...' haengt beim Pasten gern in offener Quote)
+cat > /tmp/install-sane.sh <<'EOS'
+#!/bin/bash
+apt-get update && apt-get install -y sane-utils libsane libsane-extras wget ca-certificates
+wget -q -O /tmp/brscan4.deb https://download.brother.com/welcome/dlf105200/brscan4-0.4.11-1.amd64.deb   # brscan4 0.4.11-1, verifiziert v1.4.9
+dpkg -i --force-all /tmp/brscan4.deb
+ln -sf /usr/lib64/sane/libsane-brother*.so* /usr/lib/x86_64-linux-gnu/sane/ 2>/dev/null || true
+brsaneconfig4 -a name=ADS1300 model=ADS-1300 usb 04f9 0706   # Registrierung per VID+PID: bus/dev egal
+scanimage -L                                       # -> device `brother4:...` is a Brother ADS-1300
+EOS
+pct push 102 /tmp/install-sane.sh /tmp/install-sane.sh
+pct exec 102 -- bash /tmp/install-sane.sh
+# falls scanimage -L leer: pct exec 102 -- brsaneconfig4 -q   (Registrierung pruefen)
 ```
 
 #### Schritt 6 — Scan-Skript im LXC, Ziel = Consume-Verzeichnis
