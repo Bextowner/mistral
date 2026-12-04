@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.20** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.21** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.20 (aktuell)** | 2026-11-23 | 2.10 Umzug verifiziert: mp1 /bulk/paperless -> /mnt/paperless in CT 102, consume/data/export dorthin verschieben (media bleibt auf /mnt/documents — korrekt), Compose /opt/paperless/docker-compose.yml, scan.sh OUT=/mnt/paperless/consume |
+> | **v1.4.21 (aktuell)** | 2026-11-23 | 2.10: vor pct set mp1 erst zfs create bulk/paperless (sonst "directory does not exist") |
+> | v1.4.20 | 2026-11-23 | 2.10 Umzug verifiziert: mp1 /bulk/paperless -> /mnt/paperless in CT 102, consume/data/export dorthin verschieben (media bleibt auf /mnt/documents — korrekt), Compose /opt/paperless/docker-compose.yml, scan.sh OUT=/mnt/paperless/consume |
 > | v1.4.19 | 2026-11-23 | 2.10 Warnung: Migrations-Ueberbleibsel /mnt/documents/old-appdata als Consume-Quelle -> Umzug auf tank/paperless-Pfad im LXC dokumentiert |
 > | v1.4.18 | 2026-11-23 | 2.10: Paperless-Docker-Container im LXC 102 heisst paperless-webserver-1 (docker ps) |
 > | v1.4.17 | 2026-11-23 | 2.10 Schritt 6: Consume-Pfad per docker inspect ermitteln (Paperless als Docker IM LXC -> /opt/paperless/consume o.ä.), scan.sh-Ziel als Variable |
@@ -983,7 +984,8 @@ pct exec 102 -- bash /tmp/install-sane.sh
 #     pct exec 102 -- ls -la /mnt/documents/old-appdata/
 #   Umzug (verifiziert an CT 102, v1.4.20):
 #     # Host: Paperless-Dataset sicherstellen und dem LXC als mp1 geben (greift erst nach CT-Reboot):
-#     zfs list | grep -E 'bulk/(paperless|documents)'        # bulk/paperless muss existieren (Phase 2.3)
+#     zfs list | grep -E 'bulk/(paperless|documents)'        # bulk/paperless muss existieren — sonst pct set: 'directory does not exist'
+#     zfs create -o compression=lz4 -o atime=off bulk/paperless   # v1.4.21: erst Dataset anlegen, falls nicht vorhanden (Phase 2.3)
 #     pct set 102 --mp1 /bulk/paperless,mp=/mnt/paperless
 #     pct reboot 102
 #     # im LXC: Compose stoppen, Daten umziehen, Compose korrigieren, neu starten:
