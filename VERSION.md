@@ -4,8 +4,8 @@
 
 | Dokument | Aktuelle Version | Datei |
 |---|---|---|
-| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.43** | `Home-Lab_Roadmap_Gesamt.pdf` |
-| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.43** | `Home-Lab_Roadmap_Befehle.md` |
+| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.44** | `Home-Lab_Roadmap_Gesamt.pdf` |
+| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.44** | `Home-Lab_Roadmap_Befehle.md` |
 
 > **Hinweis:** Beide Dateien haben denselben Inhalt – das PDF wird aus dem Markdown erzeugt (`md2pdf.py`). Das frühere, separat gepflegte Übersichts-PDF (`Home-Lab_Roadmap.pdf`, v1.0.0) wurde zugunsten des gemeinsamen Dokuments eingestellt.
 
@@ -42,6 +42,7 @@
 | v1.4.41 | Gesamt (md+pdf) | 2026-11-23 | 2.10 Schritt 7 konkret: brscan-skey-0.3.1-2.deb (dlf006652) im CT 102, scantofile.sh → scan.sh, systemd-Service brscan-skey für Autostart; Taste 1 am ADS-1300 → Scan in Consume |
 | v1.4.42 | Gesamt (md+pdf) | 2026-11-23 | 2.10: brscan-skey installiert (Fallback-URL → 0.2.4-1), scantofile.sh→scan.sh, Service aktiv+enabled; NRestarts checken (ggf. Type=forking); Tasten-Test erst mit 5 V/3 A-Netzteil |
 | v1.4.43 | Gesamt (md+pdf) | 2026-11-23 | 2.10: brscan-skey 0.2.4 zeigte NRestarts=5 (Restart-Loop — daemonisiert selbst) → Unit auf Type=forking + Restart=on-failure umgestellt; danach ActiveState/NRestarts + brscan-skey -l prüfen |
+| v1.4.44 | Gesamt (md+pdf) | 2026-11-23 | 2.10: brscan-skey-Service verifiziert OK (NRestarts=0, active, Daemon läuft); `brscan-skey -l` bei USB leer ist normal („USB Not registered“-Quirk) — Taste testen, sobald 5 V/3 A-Netzteil da |
 | v1.4.32 | Gesamt (md+pdf) | 2026-11-23 | Inventar: ASRock B550M-ITX/ac + Ryzen 7 5700G + 32GB erfasst; Board-USB-C ohne PD -> Scanner braucht AC-Adapter |
 | v1.4.31 | Gesamt (md+pdf) | 2026-11-23 | 2.10: USB-Power-Diagnose ADS-1300 (>=15W noetig, Scan ~9W); Fix AC-Adapter/PD-Port; Mainboard per dmidecode ins Inventar |
 | v1.4.30 | Gesamt (md+pdf) | 2026-11-23 | 2.10: haengendes scanimage -> Power-Cycle (replug), timeout + SANE_USB_WORKAROUND=1, LED-Deutung |
