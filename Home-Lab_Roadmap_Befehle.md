@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.32** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.33** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.32 (aktuell)** | 2026-11-23 | Inventar: Host-Hardware erfasst (ASRock B550M-ITX/ac, Ryzen 7 5700G, 32GB); Board-USB-C ist daten-only ohne PD -> ADS-1300 braucht AC-Adapter/powered Hub (siehe 2.10) |
+> | **v1.4.33 (aktuell)** | 2026-11-23 | 2.10: ADS-1300-Anschluesse geklaert (USB-C=Gerät Daten+5V/3A, USB-A=nur Host f. Stick) -> Daten/Strom ueber 2 Kabel unmoeglich; Fix: Brother LK-1001CEU (SA-AD-001 am DC-Eingang + C-A-Kabel an USB-A) — Details in 2.10 |
+> | v1.4.32 | 2026-11-23 | Inventar: Host-Hardware erfasst (ASRock B550M-ITX/ac, Ryzen 7 5700G, 32GB); Board-USB-C ist daten-only ohne PD -> ADS-1300 braucht AC-Adapter/powered Hub (siehe 2.10) |
 > | v1.4.31 | 2026-11-23 | 2.10: USB-Strom! ADS-1300 braucht >=15W am USB-C (Scan ~9W); USB-A/nicht-PD reichen nicht -> scanimage haengt. Diagnose lsusb -v bMaxPower / lsusb -t / dmesg over-current; Fix: AC-Adapter (PAAD004) oder PD-Port/Hub; Mainboard via dmidecode ins Inventar |
 > | v1.4.30 | 2026-11-23 | 2.10: scanimage haengt -> Geraet power-cyclen (replug, usbfs-Mount macht CT-Restart unnoetig); LED gruen=bereit, orange bei Taste=brscan-skey fehlt (kosmetisch); timeout + SANE_USB_WORKAROUND=1 |
 > | v1.4.29 | 2026-11-23 | 2.10: Troubleshooting orange blinkende LED am ADS-1300 = Fehler (Stau/Deckel/ADF leer) -> scanimage haengt; LED blau = bereit |
@@ -217,7 +218,7 @@ du -sh /mnt/user/* | sort -h | tee /boot/migration-doku/du-shares.txt
 | nvme0n1 | Crucial CT1000P3SSD8 (1 TB) | 2320E6D694BB | `nvme-CT1000P3SSD8_2320E6D694BB` | **fast**-Pool (VM/LXC-Disks, DBs) |
 | sdf | Toshiba MQ01ABD100 (931,5 GB, USB-Intenso-Gehäuse) | X5VBW9D3T | `wwn-0x5000039694984922` | **Externe Backup-Platte** (lokale 2. Kopie, rsync-Ziel) |
 | sda | Intenso Micro Line (3,7 GB) | 04EC7300000007E9 | `usb-Intenso_Micro_Line_04EC7300000007E9-0:0` | **Unraid-Boot-Stick** (im Server; archivieren nach Migration) |
-| Mainboard | **ASRock B550M-ITX/ac** (v1.4.32) | — | — | Host "Smartie" (Proxmox); Rear-USB-C = USB 3.2 Gen2 10Gb/s **daten-only, kein USB-PD** (max 5V/3A wenn ueberhaupt) — fuer ADS-1300 NICHT ausreichend beim Scannen -> AC-Adapter (PAAD004) oder powered Hub (siehe 2.10) |
+| Mainboard | **ASRock B550M-ITX/ac** (v1.4.32) | — | — | Host "Smartie" (Proxmox); Rear-USB-C = USB 3.2 Gen2 10Gb/s **daten-only, kein USB-PD** (max 5V/3A wenn ueberhaupt) — fuer ADS-1300 NICHT ausreichend beim Scannen -> AC-Adapter/powered Hub (siehe 2.10; v1.4.33 bevorzugt: Brother LK-1001CEU = SA-AD-001 am DC-Eingang + C-A-Datenkabel an USB-A) |
 | CPU | AMD Ryzen 7 5700G (Radeon Graphics) | — | — | Host |
 | RAM | 32 GB DDR4 | — | — | Host |
 
@@ -1048,6 +1049,8 @@ pct exec 102 -- /usr/local/bin/scan.sh
 #                   dmesg | grep -i over-current                         (Ueberstrom-Events?)
 #                   dmidecode -t baseboard | grep -E "Manufacturer|Product"   (Mainboard; im Inventar 0.0a-1 nachtragen!)
 #   Fix: AC-Adapter (Brother PAAD004 USB-C PD 30W) ODER PD-faehigen USB-C-Port (>=15W, meist Rueckseite des Boards) ODER powered USB-Hub mit PD.
+# v1.4.33: Stromversorgung ADS-1300 geklaert (Anschluesse, PD) -> siehe Blockquote-Hinweis nach dem Abschlusstest 2.10:
+#   EMPFOHLEN: Brother LK-1001CEU (SA-AD-001 am DC-Eingang + C-A-Datenkabel an beliebigen USB-A, port-unabhaengig).
 pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Paperless importiert (WebUI checken)
 ```
 
@@ -1074,6 +1077,15 @@ pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Pap
 - [ ] `/etc/pve/lxc/102.conf` ist im vzdump/CT-Backup enthalten
 
 > **Historisch (v1.4.1, nur falls Unraid temporär doch wieder laufen sollte):** Docker-Sidecar auf Unraid mit `devices: [/dev/brother-ads1300:/dev/brother-ads1300]`, gleicher udev-Symlink auf dem Unraid-Host, Scan schreibt in `/mnt/user/appdata/paperless/consume`, nach Replug `docker restart scanner`.
+>
+> **v1.4.33 – Stromversorgung ADS-1300 (Anschlüsse geklärt, Brother-Spec):**
+> - Der ADS-1300 hat genau **2 USB-Buchsen + 1 DC-Stromanschluss (Hohlstecker)** für das optionale Netzteil SA-AD-001.
+> - **USB-C (3.2 Gen1)** = einzige **Geräte-Buchse**: Daten zum PC + Bus-Power **5 V/3 A (15 W)**; der PC-Port muss ≥15 W liefern (Brother-Vorgabe).
+> - **USB-A (2.0 Host, hinten)** = nur **Host-Ausgang für USB-Stick** (Scan-to-USB, bis 128 GB) — **kein Stromeingang** (Rückspeisung in den Host-Controller verboten, Schadensrisiko) und keine Daten zum PC (Host-zu-Host geht nicht).
+> - Darum ist **Daten/Strom über zwei Kabel aufteilen nicht möglich**: am B550M-ITX/ac hat **kein** Port PD (USB-A max 5 V/0,9 A = 4,5 W, Rear-USB-C daten-only ohne PD); in die eine USB-C-Buchse des Scanners passen nicht zwei Stecker; Brother-Spec: „USB-Typ-A-zu-USB-Typ-C-Kabel unterstützen keine USB-Stromversorgung“.
+> - **Empfehlung (port-unabhängig, offiziell für PCs ohne 15-W-USB-C):** Brother Legacy-Kit **LK-1001CEU** — Netzteil **SA-AD-001 (5 V/3 A)** in den DC-Anschluss des Scanners (Steckdose), **USB-C→USB-A-Kabel** als Datenleitung an einen beliebigen USB-A-Port des Servers. Der udev-Symlink matcht auf VID:PID → Port-Wechsel am Server egal.
+> - Alternativen: powered USB-Hub mit PD-Eingang (Scanner per C-C am Hub, Hub per A/C am Server, PD-Netzteil am Hub) oder PCIe-USB-C-Karte mit PD im Server (ein C-C-Kabel mit ≥15 W).
+> - **PAAD004** (USB-C PD 30 W) belegt die einzige Datenbuchse → nur für Scan-to-USB-Stick **ohne** PC bzw. die WLAN-Modelle ADS-1350W/1800W; **nicht** für Direktscan in Paperless.
 
 ### ✔ Abschlusstest Phase 2
 
