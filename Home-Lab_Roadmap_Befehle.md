@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.16** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.17** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.16 (aktuell)** | 2026-11-23 | 2.10 Klarstellung: Consume-Ordner liegt bei Paperless (LXC 102 /usr/src/paperless/consume bzw. frueher appdata/paperless/consume), Nextcloud nur lesend via External Storage auf tank/documents |
+> | **v1.4.17 (aktuell)** | 2026-11-23 | 2.10 Schritt 6: Consume-Pfad per docker inspect ermitteln (Paperless als Docker IM LXC -> /opt/paperless/consume o.ä.), scan.sh-Ziel als Variable |
+> | v1.4.16 | 2026-11-23 | 2.10 Klarstellung: Consume-Ordner liegt bei Paperless (LXC 102 /usr/src/paperless/consume bzw. frueher appdata/paperless/consume), Nextcloud nur lesend via External Storage auf tank/documents |
 > | v1.4.15 | 2026-11-23 | 2.10: Scanner verifiziert (brother4:bus2;dev2 ADS-1300 erkannt; dev 004->007 nach Replug transparent); scan.sh paste-sicher (single quotes) |
 > | v1.4.14 | 2026-11-23 | 2.10: Login-Hinweis — LXC-Konsole (CT-Linux-Login) vs. Paperless-WebUI (Admin); Passwort-Reset via pct exec/manage.py changepassword |
 > | v1.4.13 | 2026-11-23 | 2.10: ganze usbfs (/dev/bus/usb) in CT mounten (libusb enumeriert das Verzeichnis, einzelner Node reicht nicht); brsaneconfig4 nur fuer Netzwerk — USB auto-detect per VID:PID; Diagnose ergaenzt |
@@ -971,18 +972,23 @@ pct exec 102 -- bash /tmp/install-sane.sh
 #   - Proxmox-LXC 102: /usr/src/paperless/consume (Container-Pfad des Paperless-Data-Volumes auf bulk/tank-paperless)
 #   - Nextcloud hat nur LESEND tank/documents via External Storage (Beschluss A/B); Scan-Ablage in den
 #     Consume-Bereich geht ueber diese External-Storage-Anbindung — der Ordner selbst bleibt Paperless'
-# Consume-Pfad im LXC bestimmen (paperless-ngx-Default: /usr/src/paperless/consume):
-pct exec 102 -- ls -ld /usr/src/paperless/consume
+# v1.4.17: Consume-Pfad ERMITTELN, nicht raten! /usr/src/paperless/consume existiert im LXC nicht,
+# wenn Paperless als Docker-Container IM LXC laeuft (dann liegt consume auf LXC-Ebene, z. B. /opt/paperless/consume):
+pct exec 102 -- docker ps                                        # Container-Name von paperless notieren
+pct exec 102 -- docker inspect <paperless-ctr> --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' | grep -i consume
+# Fallback: pct exec 102 -- find / -maxdepth 4 -type d -name consume 2>/dev/null
+# ODER paperless laeuft direkt im LXC (kein docker): dann pct exec 102 -- ls -ld /usr/src/paperless/consume
 # Scan-Skript anlegen:
 pct exec 102 -- bash -c 'cat > /usr/local/bin/scan.sh <<'EOS'   # v1.4.15: heredoc-Delimiter single-quoted
 #!/bin/bash
 DEV=$(scanimage -L 2>/dev/null | grep -o 'brother4:[a-z0-9;]*' | head -1)   # v1.4.15: single quotes only (Paste-sicher)
-scanimage -d "$DEV" --format=pdf --mode Color --resolution 300 -o "/usr/src/paperless/consume/scan_$(date +%F_%H%M%S).pdf" && echo "OK: scan_$(date +%F_%H%M%S).pdf"
+OUT=/opt/paperless/consume   # v1.4.17: an ermittelten Host-Pfad im LXC anpassen!
+scanimage -d "$DEV" --format=pdf --mode Color --resolution 300 -o "$OUT/scan_$(date +%F_%H%M%S).pdf" && echo "OK: $OUT/scan_$(date +%F_%H%M%S).pdf"
 EOS
 chmod +x /usr/local/bin/scan.sh'
 # Test-Scan:
 pct exec 102 -- /usr/local/bin/scan.sh
-pct exec 102 -- ls -lt /usr/src/paperless/consume | head   # PDF da? -> Paperless importiert (WebUI checken)
+pct exec 102 -- ls -lt /opt/paperless/consume | head   # v1.4.17: ermittelter Pfad; PDF da? -> Paperless importiert (WebUI checken)
 ```
 
 #### Schritt 7 — optional: Scan-Taste am Gerät (brscan-skey) oder manueller Trigger
