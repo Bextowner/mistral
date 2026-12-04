@@ -4,8 +4,8 @@
 
 | Dokument | Aktuelle Version | Datei |
 |---|---|---|
-| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.1** | `Home-Lab_Roadmap_Gesamt.pdf` |
-| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.1** | `Home-Lab_Roadmap_Befehle.md` |
+| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.2** | `Home-Lab_Roadmap_Gesamt.pdf` |
+| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.2** | `Home-Lab_Roadmap_Befehle.md` |
 
 > **Hinweis:** Beide Dateien haben denselben Inhalt – das PDF wird aus dem Markdown erzeugt (`md2pdf.py`). Das frühere, separat gepflegte Übersichts-PDF (`Home-Lab_Roadmap.pdf`, v1.0.0) wurde zugunsten des gemeinsamen Dokuments eingestellt.
 
@@ -31,6 +31,7 @@
 | v1.3.0 | Gesamt (md+pdf) | 2026-11-23 | Beschluss „kein Tailscale" (WireGuard auf UDM = einziger Remote-Zugang); Phase-1-Review: Backends bis Phase 2 auf Unraid + Firewall-Regel 2 temporär, NPM-Admin per SSH-Tunnel, CrowdSec-Log-Mount korrigiert, restic-Zugang Futro ergänzt |
 | v1.4.0 | Gesamt (md+pdf) | 2026-11-23 | Neue Phase 4: KI-Portal Homeserver (VM ki-portal in KI-VLAN 50, MCP-Gateway für Proxmox- + HA-API mit Minimalrecht-Tokens, vpn-only, Audit-Log, Freigabe für destructive Ops) |
 | v1.4.1 | Gesamt (md+pdf) | 2026-11-23 | NEU 2.10: Scanner-Durchreichung Brother ADS-1300 (USB) → Paperless — udev-Symlink `/dev/brother-ads1300` (port-unabhängig), brscan4, Scan-Sidecar → Consume, LXC-Passthrough nach Phase 2 |
+| v1.4.2 | Gesamt (md+pdf) | 2026-11-23 | 2.10 als Schritt-für-Schritt für Ist-Zustand umgebaut: Paperless = LXC auf Proxmox (Unraid aus); USB-Passthrough via udev-Symlink + cgroup/mount.entry im CT, brscan4 im LXC, Scan-Skript schreibt direkt ins Consume, Port-Wechsel = `pct restart <CTID>` |
 | v1.2.0 | Befehle (.md) | 2026-10-30 | Beschlüsse aus Alternativ-Anleitungs-Vergleich: Alt-Platten bleiben eingebaut (Migration über temp. bulk-Pool), tank-Mirror + dedizierter backup-Pool mit strikter Abfolge, sanoid/syncoid-Replikation (readonly-Schutz), USB-Platte als lokales restic-Tier, DMZ Option B (Futro in eigenem VLAN, 5-Regel-Set), TrueNAS geprüft und verworfen |
 | v1.1.0 | Befehle (.md) | 2026-10-30 | Migrationssicherheit ergänzt (SMART-Gate, Inventur, Secrets-Export, rsync-Verifikation, Rollback über Alt-Platten, 14-Tage-Beobachtung, nmap-Check) |
 | v1.0.0 | Befehle (.md) | 2026-10-30 | Initiale Version: 4 Phasen mit Befehlen und Abschlusstests |
@@ -59,3 +60,7 @@ Neuer verbindlicher Beschluss H: Die externe KI (z. B. Mistral) bekommt **keinen
 ## v1.4.1 (2026-11-23) – Scanner-Durchreichung Brother ADS-1300 (Abschnitt 2.10)
 
 USB-Scanner wird nicht direkt an Paperless-ngx gehängt (das scannt nicht selbst), sondern an einen Scan-Sidecar mit SANE + Brother-brscan4-Treiber; Scan-PDF landet im Consume-Verzeichnis. Wegen möglicher USB-Port-Wechsel: stabile udev-Adresse via VID/PID + Seriennummer (`/dev/brother-ads1300`), Scan-Container nutzt den Symlink; nach Replug einmal `docker restart scanner` (bzw. `pct restart <CTID>` nach Phase 2 mit `lxc.cgroup2.devices.allow` + `lxc.mount.entry` im Proxmox-LXC). Inkl. Dockerfile/Scan-Skript und Abschlusstest.
+
+## v1.4.2 (2026-11-23) – 2.10 an Ist-Zustand angepasst (Paperless bereits als Proxmox-LXC)
+
+Schritt-für-Schritt USB-Passthrough Brother ADS-1300 in den Paperless-LXC: (1) `lsusb`/Seriennummer ermitteln, (2) udev-Symlink `/dev/brother-ads1300` auf dem Proxmox-Host, (3) `pct list` → CTID, (4) `lxc.cgroup2.devices.allow: c 189:* rwm` + `lxc.mount.entry` für den Symlink in `/etc/pve/lxc/<CTID>.conf`, `pct restart`, (5) im LXC sane-utils + brscan4 installieren und per VID+PID registrieren (`brsaneconfig4`), (6) `scan.sh` im LXC schreibt PDFs direkt ins Consume-Verzeichnis, (7) optional brscan-skey für die Scan-Taste, (8) Port-Wechsel/Replug: Symlink stabil, nur `pct restart <CTID>`. Unraid-Docker-Variante als historischer Hinweis retained.

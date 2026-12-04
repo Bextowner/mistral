@@ -24,7 +24,7 @@ h2s = ParagraphStyle('H2s', parent=styles['Heading2'], fontSize=14, textColor=AC
 h3s = ParagraphStyle('H3s', parent=styles['Heading3'], fontSize=11.5, textColor=ACCENT2, spaceBefore=10, spaceAfter=4)
 bodys = ParagraphStyle('Bodys', parent=styles['BodyText'], fontSize=9.5, leading=13.5, alignment=TA_LEFT)
 notes = ParagraphStyle('Notes', parent=bodys, textColor=GREY, fontSize=9, leading=12)
-quote = ParagraphStyle('Quote', parent=bodys, leftIndent=8, textColor=colors.HexColor("#1a5270"), fontSize=9.5)
+quote = ParagraphStyle('Quote', parent=bodys, leftIndent=8, textColor=colors.HexColor("#1a5270"), fontSize=9, leading=11.5)  # v1.4.2: kompakter, damit lange Changelog-Blockquotes auf eine Seite passen
 code = ParagraphStyle('Code', fontName='Courier', fontSize=7.6, leading=9.6, textColor=colors.HexColor("#1b2631"))
 bold = ParagraphStyle('Boldx', parent=bodys)
 
