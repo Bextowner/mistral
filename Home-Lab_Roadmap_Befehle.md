@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.19** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.20** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.19 (aktuell)** | 2026-11-23 | 2.10 Warnung: Migrations-Ueberbleibsel /mnt/documents/old-appdata als Consume-Quelle -> Umzug auf tank/paperless-Pfad im LXC dokumentiert |
+> | **v1.4.20 (aktuell)** | 2026-11-23 | 2.10 Umzug verifiziert: mp1 /bulk/paperless -> /mnt/paperless in CT 102, consume/data/export dorthin verschieben (media bleibt auf /mnt/documents — korrekt), Compose /opt/paperless/docker-compose.yml, scan.sh OUT=/mnt/paperless/consume |
+> | v1.4.19 | 2026-11-23 | 2.10 Warnung: Migrations-Ueberbleibsel /mnt/documents/old-appdata als Consume-Quelle -> Umzug auf tank/paperless-Pfad im LXC dokumentiert |
 > | v1.4.18 | 2026-11-23 | 2.10: Paperless-Docker-Container im LXC 102 heisst paperless-webserver-1 (docker ps) |
 > | v1.4.17 | 2026-11-23 | 2.10 Schritt 6: Consume-Pfad per docker inspect ermitteln (Paperless als Docker IM LXC -> /opt/paperless/consume o.ä.), scan.sh-Ziel als Variable |
 > | v1.4.16 | 2026-11-23 | 2.10 Klarstellung: Consume-Ordner liegt bei Paperless (LXC 102 /usr/src/paperless/consume bzw. frueher appdata/paperless/consume), Nextcloud nur lesend via External Storage auf tank/documents |
@@ -980,11 +981,21 @@ pct exec 102 -- bash /tmp/install-sane.sh
 #     pct exec 102 -- docker inspect paperless-webserver-1 --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}'
 #     pct config 102 | grep -E '^mp'          # wo haengt tank/paperless im LXC?
 #     pct exec 102 -- ls -la /mnt/documents/old-appdata/
-#   Umzug (Paperless stoppen, Daten rsyncen, Compose-Volumes korrigieren, neu starten):
-#     pct exec 102 -- docker compose -f <compose-file> down
-#     pct exec 102 -- rsync -aHAX /mnt/documents/old-appdata/ /mnt/paperless/   # Ziel = CT-Pfad von tank/paperless (aus pct config)
-#     # compose: Volumes old-appdata -> neuer Pfad; dann: docker compose up -d
-#     # old-appdata erst nach erfolgreichem Test umbenennen (nicht loeschen!)
+#   Umzug (verifiziert an CT 102, v1.4.20):
+#     # Host: Paperless-Dataset sicherstellen und dem LXC als mp1 geben (greift erst nach CT-Reboot):
+#     zfs list | grep -E 'bulk/(paperless|documents)'        # bulk/paperless muss existieren (Phase 2.3)
+#     pct set 102 --mp1 /bulk/paperless,mp=/mnt/paperless
+#     pct reboot 102
+#     # im LXC: Compose stoppen, Daten umziehen, Compose korrigieren, neu starten:
+#     pct exec 102 -- docker compose -f /opt/paperless/docker-compose.yml down
+#     pct exec 102 -- rsync -aHAX /mnt/documents/old-appdata/ /mnt/paperless/
+#     pct exec 102 -- sed -i 's#/mnt/documents/old-appdata#/mnt/paperless#g' /opt/paperless/docker-compose.yml
+#     pct exec 102 -- grep -n 'mnt/' /opt/paperless/docker-compose.yml      # Kontrolle: media bleibt /mnt/documents/media (korrekt, Beschluss A!)
+#     pct exec 102 -- docker compose -f /opt/paperless/docker-compose.yml up -d
+#     pct exec 102 -- docker inspect paperless-webserver-1 --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}'
+#     # erst nach erfolgreichem Test (WebUI ok, Dokumente sichtbar, Scan landet im Consume):
+#     pct exec 102 -- mv /mnt/documents/old-appdata /mnt/documents/old-appdata.bak-$(date +%F)   # Backup behalten, nicht loeschen!
+#   Danach scan.sh: OUT=/mnt/paperless/consume
 # v1.4.17: Consume-Pfad ERMITTELN, nicht raten! /usr/src/paperless/consume existiert im LXC nicht,
 # wenn Paperless als Docker-Container IM LXC laeuft (dann liegt consume auf LXC-Ebene, z. B. /opt/paperless/consume):
 pct exec 102 -- docker ps                                        # v1.4.18: paperless-webserver-1 (+ broker/tika/gotenberg)
@@ -995,13 +1006,13 @@ pct exec 102 -- docker inspect paperless-webserver-1 --format   # v1.4.18: konkr
 pct exec 102 -- bash -c 'cat > /usr/local/bin/scan.sh <<'EOS'   # v1.4.15: heredoc-Delimiter single-quoted
 #!/bin/bash
 DEV=$(scanimage -L 2>/dev/null | grep -o 'brother4:[a-z0-9;]*' | head -1)   # v1.4.15: single quotes only (Paste-sicher)
-OUT=/opt/paperless/consume   # v1.4.17: an ermittelten Host-Pfad im LXC anpassen!
+OUT=/mnt/paperless/consume   # v1.4.20: nach Umzug auf bulk/paperless (siehe Warnung oben); vorher: ermittelter Mount-Source
 scanimage -d "$DEV" --format=pdf --mode Color --resolution 300 -o "$OUT/scan_$(date +%F_%H%M%S).pdf" && echo "OK: $OUT/scan_$(date +%F_%H%M%S).pdf"
 EOS
 chmod +x /usr/local/bin/scan.sh'
 # Test-Scan:
 pct exec 102 -- /usr/local/bin/scan.sh
-pct exec 102 -- ls -lt /opt/paperless/consume | head   # v1.4.17: ermittelter Pfad; PDF da? -> Paperless importiert (WebUI checken)
+pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Paperless importiert (WebUI checken)
 ```
 
 #### Schritt 7 — optional: Scan-Taste am Gerät (brscan-skey) oder manueller Trigger
