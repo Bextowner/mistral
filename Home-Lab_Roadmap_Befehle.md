@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.42** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.43** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.42 (aktuell)** | 2026-11-23 | 2.10: brscan-skey installiert (Fallback-URL lieferte 0.2.4-1), scantofile.sh->scan.sh, systemd-Service aktiv+enabled; Achtung Restart-Counter (ggf. Type=forking); Tasten-Test erst mit 5V/3A-Netzteil sinnvoll (5W-PSU -> haengt auch der Tastenscan) — Details in 2.10 |
+> | **v1.4.43 (aktuell)** | 2026-11-23 | 2.10: brscan-skey 0.2.4 -> NRestarts=5 (Restart-Loop, 0.2.4 daemonisiert) => Unit auf Type=forking + Restart=on-failure umgestellt; danach brscan-skey -l / NRestarts pruefen — Details in Schritt 7 |
+> | v1.4.42 | 2026-11-23 | 2.10: brscan-skey installiert (Fallback-URL lieferte 0.2.4-1), scantofile.sh->scan.sh, systemd-Service aktiv+enabled; Achtung Restart-Counter (ggf. Type=forking); Tasten-Test erst mit 5V/3A-Netzteil sinnvoll (5W-PSU -> haengt auch der Tastenscan) — Details in 2.10 |
 > | v1.4.41 | 2026-11-23 | 2.10 Schritt 7 konkretisiert: brscan-skey-0.3.1-2.amd64.deb (dlf006652) im CT 102 installieren, scantofile.sh -> scan.sh umbiegen, systemd-Service fuer Autostart; Taste 1 am ADS-1300 startet dann Scan -> Consume — Details in Schritt 7 |
 > | v1.4.40 | 2026-11-23 | 2.10 SICHERHEIT: DC-Eingang des ADS-1300 NUR 5V — 19V-Netzteil NICHT anschliessen, zerstoert das Geraet sofort (Brother: nur SA-AD-001/passendes 5V/3A-Netzteil). Gilt ab v1.4.39-Root-Cause (5W-PSU zu schwach fürs Scannen) — Details in 2.10 |
 > | v1.4.39 | 2026-11-23 | 2.10 ROOT CAUSE: gefundenes Netzteil nur 5V/1A=5W — Scannen braucht ~9W DC (Brother-Spec 5V/3A=15W), Ready (4W) ging -> Enumerierung ok, Scan haengt (rc=124). Fix: SA-AD-001 aus LK-1001CEU (5V/3A) am DC-Jack ODER USB-C-PD-Hub mit 5V/3A-Downstream; danach Power-Cycle + Scan-Test — Details in 2.10 |
@@ -1097,9 +1098,9 @@ cat > /tmp/brscan-skey.service <<'EOS'
 Description=Brother brscan-skey (Scan-Taste ADS-1300)
 After=network.target
 [Service]
-Type=simple
+Type=forking
 ExecStart=/opt/brother/scanner/brscan-skey/brscan-skey
-Restart=always
+Restart=on-failure
 [Install]
 WantedBy=multi-user.target
 EOS
@@ -1112,6 +1113,9 @@ pct exec 102 -- brscan-skey -l          # Geraet registriert?
 # v1.4.42 Status: installiert via Fallback-URL (brscan-skey-0.2.4-1), Service aktiv+enabled.
 #   Kontrolle: pct exec 102 -- brscan-skey -l   |   pct exec 102 -- systemctl show brscan-skey.service -p NRestarts
 #   (bei Restart-Loop: Type=forking in der Unit setzen — 0.2.4 daemonisiert evtl.)
+# v1.4.43: NRestarts=5 gemessen -> Unit oben bereits Type=forking + Restart=on-failure (0.2.4 daemonisiert!)
+#   danach: pct exec 102 -- systemctl show brscan-skey.service -p ActiveState -p NRestarts   (NRestarts bleibt stehen)
+#   und:   pct exec 102 -- brscan-skey -l                                                 (Geraet gelistet?)
 #   Tasten-Test erst mit 5V/3A-Netzteil (5W-PSU: Tastenscan haengt wie CLI-Scan!)
 # manuell/Cron weiter moeglich: pct exec 102 -- /usr/local/bin/scan.sh
 ```
