@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.21** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.22** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.21 (aktuell)** | 2026-11-23 | 2.10: vor pct set mp1 erst zfs create bulk/paperless (sonst "directory does not exist") |
+> | **v1.4.22 (aktuell)** | 2026-11-23 | Phasen-Status klaergeschrieben: Phase 2 de facto erledigt (LXC auf bulk), Phase 3 offen; fehlende Datasets (bulk/paperless) werden ad hoc nachcreated |
+> | v1.4.21 | 2026-11-23 | 2.10: vor pct set mp1 erst zfs create bulk/paperless (sonst "directory does not exist") |
 > | v1.4.20 | 2026-11-23 | 2.10 Umzug verifiziert: mp1 /bulk/paperless -> /mnt/paperless in CT 102, consume/data/export dorthin verschieben (media bleibt auf /mnt/documents — korrekt), Compose /opt/paperless/docker-compose.yml, scan.sh OUT=/mnt/paperless/consume |
 > | v1.4.19 | 2026-11-23 | 2.10 Warnung: Migrations-Ueberbleibsel /mnt/documents/old-appdata als Consume-Quelle -> Umzug auf tank/paperless-Pfad im LXC dokumentiert |
 > | v1.4.18 | 2026-11-23 | 2.10: Paperless-Docker-Container im LXC 102 heisst paperless-webserver-1 (docker ps) |
@@ -883,6 +884,8 @@ grep -i error /var/log/restic.log | tail   # Hetzner-Backup fehlerfrei?
 ```
 
 ### 2.10 Scanner-Durchreichung Brother ADS-1300 (USB → Paperless) (v1.4.1, angepasst v1.4.2)
+
+**Phasen-Status (Ist-Zustand, v1.4.22):** Phase 2 de facto erledigt (Proxmox steht, Dienste als LXC auf `bulk`), formaler Abschlusstest Phase 2 noch offen; Phase 3 (`tank`-Mirror aus den Alt-Platten, 3.1/3.4) noch nicht begonnen — Alt-Platten werden spaeter eingehaengt. Nicht alle Phase-2.3-Datasets wurden angelegt (z. B. `bulk/paperless` fehlte) — werden bei Bedarf ad hoc nachcreated (siehe Umzug unten).
 
 **Ist-Zustand (v1.4.2):** Paperless läuft bereits als **LXC auf Proxmox** (`<SRV_IP>`); Unraid ist abgeschaltet (Alt-Platten werden später in Phase 3.4 eingehängt). Der Scanner hängt an einem USB-Port des Proxmox-Hosts. Paperless-ngx scannt nicht selbst: Der Scanner wird in den Paperless-LXC **durchgereicht**, dort scannt `scanimage` (SANE + Brother-brscan4) und schreibt das PDF direkt in das **Consume-Verzeichnis** — Paperless importiert automatisch (Philosophie A).
 
