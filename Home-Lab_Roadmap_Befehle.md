@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.35** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.36** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.35 (aktuell)** | 2026-11-23 | 2.10: PSU am DC-Jack, aber Scan mit C-C am Server weiterhin rc=124; dmesg: Geraet als SuperSpeed auf usb 2-2 (USB3-Port). Naechster Schritt: C-A-Kabel an USB-A (moeglichst USB2.0) + PSU am DC (LK-1001C-Verkabelung), Power-Cycle, Scan mit timeout + SANE_USB_WORKAROUND=1 — Details in 2.10 |
+> | **v1.4.36 (aktuell)** | 2026-11-23 | 2.10: dmesg-Analyse — ADS-1300 wechselt PID 0706<->0709 (0709 = Mass-Storage-Modus bei eingestecktem USB-Stick -> Stick rausnehmen!); jeder Replug an usb 2-2 (Gen2/C-Port) mit error -71 (EPROTO, instabile Enumerierung). Naechstes: C-A-Kabel an schwarzen USB-2.0-A-Port + gutes Datenkabel + PSU am DC — Details in 2.10 |
+> | v1.4.35 | 2026-11-23 | 2.10: PSU am DC-Jack, aber Scan mit C-C am Server weiterhin rc=124; dmesg: Geraet als SuperSpeed auf usb 2-2 (USB3-Port). Naechster Schritt: C-A-Kabel an USB-A (moeglichst USB2.0) + PSU am DC (LK-1001C-Verkabelung), Power-Cycle, Scan mit timeout + SANE_USB_WORKAROUND=1 — Details in 2.10 |
 > | v1.4.34 | 2026-11-23 | 2.10: LED-Deutung ADS-1300 (Brother-Handbuch): orange Fehler-LED am Ausrufezeichen bei USB-C = "USB-Strom unzureichend" (<15W am Port). Netzteil SA-AD-001 am DC-Flachstecker (NICHT USB-C) + USB-C-Datenkabel gleichzeitig; Scan-to-Stick mit Netzteil bestanden — Details in 2.10 |
 > | v1.4.33 | 2026-11-23 | 2.10: ADS-1300-Anschluesse geklaert (USB-C=Gerät Daten+5V/3A, USB-A=nur Host f. Stick) -> Daten/Strom ueber 2 Kabel unmoeglich; Fix: Brother LK-1001CEU (SA-AD-001 am DC-Eingang + C-A-Kabel an USB-A) — Details in 2.10 |
 > | v1.4.32 | 2026-11-23 | Inventar: Host-Hardware erfasst (ASRock B550M-ITX/ac, Ryzen 7 5700G, 32GB); Board-USB-C ist daten-only ohne PD -> ADS-1300 braucht AC-Adapter/powered Hub (siehe 2.10) |
@@ -1055,6 +1056,7 @@ pct exec 102 -- /usr/local/bin/scan.sh
 #   EMPFOHLEN: Brother LK-1001CEU (SA-AD-001 am DC-Eingang + C-A-Datenkabel an beliebigen USB-A, port-unabhaengig).
 # v1.4.34: orange Fehler-LED (Ausrufezeichen) bei USB-C am Server = "USB-Strom unzureichend" -> Netzteil dauerhaft am DC-Flachstecker, USB-C nur Daten!
 # v1.4.35: PSU am DC-Jack, C-C an Server -> weiterhin rc=124 (dmesg: SuperSpeed usb 2-2). Naechstes: C-A-Kabel an USB-A (moeglichst USB2.0) + PSU am DC, Power-Cycle, SANE_USB_WORKAROUND=1.
+# v1.4.36: PID-Wechsel 0706<->0709 (USB-Stick im Host-Port = Mass-Storage-Modus!) + error -71 an usb 2-2 -> C-A-Kabel an USB-2.0-A-Port, gutes Datenkabel, KEIN Stick, PSU am DC.
 pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Paperless importiert (WebUI checken)
 ```
 
@@ -1104,6 +1106,12 @@ pct exec 102 -- ls -lt /mnt/paperless/consume | head   # v1.4.20; PDF da? -> Pap
 > - **Nächster Schritt (exakt die LK-1001C-Verkabelung):** **C→A-Kabel in einen USB-A-Port** (möglichst USB 2.0 / schwarzer Port, nicht blau), PSU bleibt am DC-Jack. Danach Gerät **power-cyclen** (USB-Kabel abziehen, 5 s warten, wieder stecken — dank usbfs-Mount kein CT-Neustart nötig; `pct reboot 102` schadet nicht).
 > - Scan-Test: `timeout 90 env SANE_USB_WORKAROUND=1 scanimage -d "$DEV" --format=pdf --mode Color --resolution 300 -o /mnt/paperless/consume/scan_…pdf` → erwartet rc=0. LED beobachten: grün = bereit; orange am Ausrufezeichen = weiterhin Strom/Link-Problem.
 > - Host-Diagnose: `lsusb -t` (Port/Speed), `lsusb -v -d 04f9:0706 | grep -E 'bMaxPower|bcdUSB'`, `dmesg | grep -iE 'over-current|usb 2-2'`. **Paste-Hinweis:** grep-Muster in **einfachen Quotes** (`grep -o 'brother4:[a-z0-9;]*'`) — bei doppelten Quotes landen Backslashes im Befehl.
+>
+> **v1.4.36 – dmesg-Analyse (Replug-Historie usb 2-2):**
+> - Der ADS-1300 meldet sich mit **zwei PIDs**: `0706` = Scanner-Modus, `0709` (bcdDevice 4.04) = **USB-Mass-Storage-Modus** — 0709 erscheint, **solange ein USB-Stick im Host-Port (USB-A) des Scanners steckt** (Scan-to-USB). → Stick bei Server-Betrieb **immer entfernen**, sonst ist das Gerät kein Scanner mehr (udev-Regel und SANE matchen nur 0706).
+> - Jeder Replug an **usb 2-2** (10G-Gen2-Port / rear USB-C) zeigt `Device not responding to setup address` und `device not accepting address …, error -71` (EPROTO) — die Enumerierung an diesem Port ist **instabil** (Kabel/Port-Signal; Verdacht: charge-only C-C-Kabel ohne saubere Datenleitungen).
+> - **Nächster Schritt:** C→A-Kabel in einen **schwarzen USB-2.0-A-Port** (`lsusb -t`: Bus mit **480M**, nicht 10000M), kurzes gutes **Datenkabel** (kein reines Ladekabel), PSU bleibt an der DC-Buchse, **kein Stick** im Scanner.
+> - Kontrolle nach dem Stecken: `lsusb | grep -i brother` → muss `04f9:0706` zeigen und **ohne error -71** enumerieren; `ls -l /dev/brother-ads1300` (udev-Symlink); `pct exec 102 -- scanimage -L` → `brother4:…`; dann Scan-Test `timeout 90 env SANE_USB_WORKAROUND=1 scanimage -d "$DEV" --format=pdf …` → erwartet **rc=0** und PDF in `/mnt/paperless/consume`.
 
 ### ✔ Abschlusstest Phase 2
 
