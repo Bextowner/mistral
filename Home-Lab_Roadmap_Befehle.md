@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.17** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.18** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.17 (aktuell)** | 2026-11-23 | 2.10 Schritt 6: Consume-Pfad per docker inspect ermitteln (Paperless als Docker IM LXC -> /opt/paperless/consume o.ä.), scan.sh-Ziel als Variable |
+> | **v1.4.18 (aktuell)** | 2026-11-23 | 2.10: Paperless-Docker-Container im LXC 102 heisst paperless-webserver-1 (docker ps) |
+> | v1.4.17 | 2026-11-23 | 2.10 Schritt 6: Consume-Pfad per docker inspect ermitteln (Paperless als Docker IM LXC -> /opt/paperless/consume o.ä.), scan.sh-Ziel als Variable |
 > | v1.4.16 | 2026-11-23 | 2.10 Klarstellung: Consume-Ordner liegt bei Paperless (LXC 102 /usr/src/paperless/consume bzw. frueher appdata/paperless/consume), Nextcloud nur lesend via External Storage auf tank/documents |
 > | v1.4.15 | 2026-11-23 | 2.10: Scanner verifiziert (brother4:bus2;dev2 ADS-1300 erkannt; dev 004->007 nach Replug transparent); scan.sh paste-sicher (single quotes) |
 > | v1.4.14 | 2026-11-23 | 2.10: Login-Hinweis — LXC-Konsole (CT-Linux-Login) vs. Paperless-WebUI (Admin); Passwort-Reset via pct exec/manage.py changepassword |
@@ -974,8 +975,8 @@ pct exec 102 -- bash /tmp/install-sane.sh
 #     Consume-Bereich geht ueber diese External-Storage-Anbindung — der Ordner selbst bleibt Paperless'
 # v1.4.17: Consume-Pfad ERMITTELN, nicht raten! /usr/src/paperless/consume existiert im LXC nicht,
 # wenn Paperless als Docker-Container IM LXC laeuft (dann liegt consume auf LXC-Ebene, z. B. /opt/paperless/consume):
-pct exec 102 -- docker ps                                        # Container-Name von paperless notieren
-pct exec 102 -- docker inspect <paperless-ctr> --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' | grep -i consume
+pct exec 102 -- docker ps                                        # v1.4.18: paperless-webserver-1 (+ broker/tika/gotenberg)
+pct exec 102 -- docker inspect paperless-webserver-1 --format   # v1.4.18: konkreter Name (docker ps) '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' | grep -i consume
 # Fallback: pct exec 102 -- find / -maxdepth 4 -type d -name consume 2>/dev/null
 # ODER paperless laeuft direkt im LXC (kein docker): dann pct exec 102 -- ls -ld /usr/src/paperless/consume
 # Scan-Skript anlegen:
