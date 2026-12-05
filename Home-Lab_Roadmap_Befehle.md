@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.47** · Stand: 2026-12-05 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.5.0** · Stand: 2026-12-05 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.47 (aktuell)** | 2026-12-05 | 3.7 Ursache geklaert: /bulk ist KEIN registriertes PVE-Storage (pvesm: bulk-backup=dir, fast-lxc=zfs, local, local-lvm) -> CTs mit mp-Bindmount aus /bulk (102,103,104,106) bekommen kein pct snapshot ("not available"); CTs ohne mp (101,105,107) OK. Fallback: vzdump --storage bulk-backup — Details in 3.7 |
+> | **v1.5.0 (aktuell)** | 2026-12-05 | NEU Phase 3.0: Proxmox Backup Server (PBS) als VM 200 mit Datastore auf fast-lxc, Anbindung an PVE als PBS-Storage, taegliche CT-Backups (101-107), Verify/Prune, PBS-Datastore per restic VERSCHLUESSELT nach Hetzner (sftp:hbx:restic-pbs) — VOR 3.1 ausfuehren inkl. Restore-Test — Details in 3.0 |
+> | v1.4.47 | 2026-12-05 | 3.7 Ursache geklaert: /bulk ist KEIN registriertes PVE-Storage (pvesm: bulk-backup=dir, fast-lxc=zfs, local, local-lvm) -> CTs mit mp-Bindmount aus /bulk (102,103,104,106) bekommen kein pct snapshot ("not available"); CTs ohne mp (101,105,107) OK. Fallback: vzdump --storage bulk-backup — Details in 3.7 |
 > | v1.4.46 | 2026-12-05 | 3.7 Hinweis: pct snapshot schlaegt bei manchen CTs fehl ("snapshot feature is not available" — Volume auf nicht snapshot-faehigem Storage; hier 3/7 betroffen) -> Fallback vzdump --mode snapshot; Diagnose: pvesm status + pct config <vmid> — Details in 3.7 |
 > | v1.4.45 | 2026-12-04 | NEU 3.7 Wartung: Host-apt aktualisiert NICHT die LXC — Updates pro CT via pct exec (Snapshot vorher, Test-CT zuerst, DEBIAN_FRONTEND=noninteractive + NEEDRESTART_MODE=a, pct reboot nach libc); Docker-Images im CT (Paperless) separat via compose pull/up; Host-Kernel-Update braucht Host-Reboot — Details in 3.7 |
 > | v1.4.44 | 2026-11-23 | 2.10: brscan-skey-Service nach Type=forking OK (NRestarts=0, active, Daemon laeuft); brscan-skey -l bei USB leer = normal ("USB Not registered"-Quirk, Taste funktioniert trotzdem); Tasten-Test weiter abhaengig vom 5V/3A-Netzteil — Details in Schritt 7 |
@@ -1210,6 +1211,41 @@ pct restore 999 <BACKUP-DATEI> --storage fast   # Restore-Test in eine Test-CT (
 ---
 
 ## Phase 3 – Finalisierung
+
+### 3.0 Proxmox Backup Server (PBS) — Container-Backups VOR 3.1 (v1.5.0)
+
+**Ziel:** Nicht nur Datei-Daten (restic → Hetzner), sondern die **CTs/VMs als solche** sichern. PBS läuft als eigene VM (`200`, `<PBS_IP>`), Datastore lokal auf `fast-lxc`; der Datastore wird zusätzlich per **restic verschlüsselt** auf die Hetzner Box gespiegelt (eigenes Repo `restic-pbs`). PBS-Admin-UI (Port 8007) nur intern/VPN erreichbar (UDM-Regel wie andere Admin-UIs).
+
+```bash
+# 1) PBS-VM anlegen (GUI): ISO proxmox-backup-server-*.iso nach local laden; VM 200:
+#    2 CPU, 4 GB RAM, Systemdisk 32G auf fast-lxc, ZWEITE Disk z. B. 300G auf fast-lxc (Datastore)
+#    -> nach Installation Web-UI https://<PBS_IP>:8007
+# 2) In der PBS-VM: Datastore-Disk formatieren + mounten:
+#    lsblk; mkfs.ext4 -L pbs-data /dev/sdb
+#    echo "/dev/disk/by-label/pbs-data /mnt/pbs ext4 defaults,nofail 0 2" >> /etc/fstab; mkdir -p /mnt/pbs; mount -a
+#    GUI: Datastore "ct-backups" auf /mnt/pbs anlegen
+# 3) PBS-User + API-Token: User backup@pve anlegen, Rolle DatastoreAdmin, API-Token "pve-push" anlegen
+#    (Secret notieren!), Fingerprint holen:
+openssl x509 -in /etc/proxmox-backup/proxy.pem -fingerprint -sha256 -noout
+# 4) PVE an PBS anbinden (GUI: Datacenter -> Storage -> Add -> Proxmox Backup Server):
+#    Server <PBS_IP>:8007, Datastore ct-backups, Username backup@pve, API-Token (Secret), Fingerprint
+#    Kontrolle: pvesm status   -> pbs ONLINE
+# 5) Backup-Jobs (GUI: Datacenter -> Backup -> Add): VMIDs 101-107, Storage pbs, Modus snapshot,
+#    z. B. taeglich 04:00 Uhr (restic laeuft 03:00 — versetzt lassen)
+#    Schnelltest einzelner CT: vzdump 105 --storage pbs --mode snapshot
+# 6) PBS-Pflege (GUI Tasks): Verify woechentlich, Prune keep-daily 7 / weekly 4 / monthly 6
+# 7) Datastore VERSCHLUESSELT nach Hetzner — restic IN der PBS-VM:
+#    apt install -y restic
+#    Hetzner-Konsole: Subpath /home/<HETZNER_SUBID>/restic-pbs im Sub-Account freigeben + SSH-Key
+#    /etc/restic-env in der PBS-VM: RESTIC_REPOSITORY="sftp:hbx:restic-pbs" + RESTIC_PASSWORD=<gleiche Passphrase>
+#    ssh-Alias hbx wie auf pve einrichten; restic init
+#    Cron in PBS-VM: 0 5 * * * . /etc/restic-env && restic backup /mnt/pbs --tag pbs && restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+# 8) VOR 3.1: Vollbackup ALLER CTs auf PBS ziehen + Restore-Test:
+#    vzdump 101 102 103 104 105 106 107 --storage pbs --mode snapshot
+#    pct restore 999 <pbs-backup-file> --storage fast   # Test-CT, danach loeschen
+# 9) Hinweis: nach 3.1 (bulk -> backup-Pool auf der Seagate) kann der Datastore dorthin umgezogen werden;
+#    PBS-VM selbst bleibt auf fast-lxc (Config klein, landet zusaetzlich im restic-pbs)
+```
 
 ### 3.1 tank-Mirror aus den freigegebenen Array-Platten + backup-Pool (Beschluss v1.2.0)
 
