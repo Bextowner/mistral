@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.44** · Stand: 2026-11-23 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.45** · Stand: 2026-12-04 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.44 (aktuell)** | 2026-11-23 | 2.10: brscan-skey-Service nach Type=forking OK (NRestarts=0, active, Daemon laeuft); brscan-skey -l bei USB leer = normal ("USB Not registered"-Quirk, Taste funktioniert trotzdem); Tasten-Test weiter abhaengig vom 5V/3A-Netzteil — Details in Schritt 7 |
+> | **v1.4.45 (aktuell)** | 2026-12-04 | NEU 3.7 Wartung: Host-apt aktualisiert NICHT die LXC — Updates pro CT via pct exec (Snapshot vorher, Test-CT zuerst, DEBIAN_FRONTEND=noninteractive + NEEDRESTART_MODE=a, pct reboot nach libc); Docker-Images im CT (Paperless) separat via compose pull/up; Host-Kernel-Update braucht Host-Reboot — Details in 3.7 |
+> | v1.4.44 | 2026-11-23 | 2.10: brscan-skey-Service nach Type=forking OK (NRestarts=0, active, Daemon laeuft); brscan-skey -l bei USB leer = normal ("USB Not registered"-Quirk, Taste funktioniert trotzdem); Tasten-Test weiter abhaengig vom 5V/3A-Netzteil — Details in Schritt 7 |
 > | v1.4.43 | 2026-11-23 | 2.10: brscan-skey 0.2.4 -> NRestarts=5 (Restart-Loop, 0.2.4 daemonisiert) => Unit auf Type=forking + Restart=on-failure umgestellt; danach brscan-skey -l / NRestarts pruefen — Details in Schritt 7 |
 > | v1.4.42 | 2026-11-23 | 2.10: brscan-skey installiert (Fallback-URL lieferte 0.2.4-1), scantofile.sh->scan.sh, systemd-Service aktiv+enabled; Achtung Restart-Counter (ggf. Type=forking); Tasten-Test erst mit 5V/3A-Netzteil sinnvoll (5W-PSU -> haengt auch der Tastenscan) — Details in 2.10 |
 > | v1.4.41 | 2026-11-23 | 2.10 Schritt 7 konkretisiert: brscan-skey-0.3.1-2.amd64.deb (dlf006652) im CT 102 installieren, scantofile.sh -> scan.sh umbiegen, systemd-Service fuer Autostart; Taste 1 am ADS-1300 startet dann Scan -> Consume — Details in Schritt 7 |
@@ -1395,6 +1396,38 @@ restic restore latest --target /tmp/drill --path /opt/vw/data
 # Funktionalitaet pruefen: DB-Import in Test-DB, Vaultwarden-Items lesbar?
 rm -rf /tmp/drill
 ```
+
+### 3.7 Wartung: Paket-Updates (Host UND LXC getrennt!)
+
+**Merksatz: `apt` auf dem pve-Host aktualisiert NUR den Host (Proxmox selbst) — die LXC-Container haben ein eigenes Rootfs und brauchen eigene Updates.** „Zentral" geht nur als Schleife vom Host via `pct exec` (nur laufende CTs; gestoppte vorher starten).
+
+```bash
+# A) HOST (Proxmox) — eigener Schritt; Kernel-Update => Host-Reboot planen (Wartungsfenster!)
+apt update && DEBIAN_FRONTEND=noninteractive apt full-upgrade -y
+pveversion -v
+# neuer pve-kernel installiert? -> reboot (alle CTs/VMs fahren mit herunter)
+
+# B) LXC-CONTAINER — Reihenfolge: erst EINEN Test-CT, pruefen, dann den Rest.
+pct list                                   # Uebersicht (Status running?)
+# pro CT vor dem Upgrade Snapshot (ZFS, billig) als Rollback:
+for vmid in 101 102 103 104 105 106 107; do
+  pct status $vmid | grep -q running || { echo "CT $vmid gestoppt -> starten oder ueberspringen"; continue; }
+  pct snapshot $vmid pre-upgrade-$(date +%F) 2>/dev/null || true
+  pct exec $vmid -- bash -c 'DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt update && DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt full-upgrade -y && apt autoremove --purge -y'
+  pct reboot $vmid                         # nach glibc/libc-Update empfohlen; Dienste danach checken!
+done
+# Kontrolle: keine upgradable Pakete mehr?
+for vmid in $(pct list | awk 'NR>1 {print $1}'); do pct exec $vmid -- apt list --upgradable 2>/dev/null | tail -n +2; done
+
+# C) Docker-Images IM CT (z. B. Paperless in CT 102) — von apt NICHT betroffen, separat:
+pct exec 102 -- docker compose -f /opt/paperless/docker-compose.yml pull
+pct exec 102 -- docker compose -f /opt/paperless/docker-compose.yml up -d
+pct exec 102 -- docker ps                  # alle healthy?
+```
+
+- `DEBIAN_FRONTEND=noninteractive` + `NEEDRESTART_MODE=a` verhindert Haenger an interaktiven Prompts.
+- Nie alle CTs blind mit `-y` upgraden — zuerst einen unkritischen Test-CT, dann den Rest.
+- Rollback pro CT: `pct rollback <vmid> pre-upgrade-<DATUM>`.
 
 ### ✔ Abschlusstest Phase 3 (Gesamtabnahme)
 
