@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.45** · Stand: 2026-12-04 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.46** · Stand: 2026-12-05 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.45 (aktuell)** | 2026-12-04 | NEU 3.7 Wartung: Host-apt aktualisiert NICHT die LXC — Updates pro CT via pct exec (Snapshot vorher, Test-CT zuerst, DEBIAN_FRONTEND=noninteractive + NEEDRESTART_MODE=a, pct reboot nach libc); Docker-Images im CT (Paperless) separat via compose pull/up; Host-Kernel-Update braucht Host-Reboot — Details in 3.7 |
+> | **v1.4.46 (aktuell)** | 2026-12-05 | 3.7 Hinweis: pct snapshot schlaegt bei manchen CTs fehl ("snapshot feature is not available" — Volume auf nicht snapshot-faehigem Storage; hier 3/7 betroffen) -> Fallback vzdump --mode snapshot; Diagnose: pvesm status + pct config <vmid> — Details in 3.7 |
+> | v1.4.45 | 2026-12-04 | NEU 3.7 Wartung: Host-apt aktualisiert NICHT die LXC — Updates pro CT via pct exec (Snapshot vorher, Test-CT zuerst, DEBIAN_FRONTEND=noninteractive + NEEDRESTART_MODE=a, pct reboot nach libc); Docker-Images im CT (Paperless) separat via compose pull/up; Host-Kernel-Update braucht Host-Reboot — Details in 3.7 |
 > | v1.4.44 | 2026-11-23 | 2.10: brscan-skey-Service nach Type=forking OK (NRestarts=0, active, Daemon laeuft); brscan-skey -l bei USB leer = normal ("USB Not registered"-Quirk, Taste funktioniert trotzdem); Tasten-Test weiter abhaengig vom 5V/3A-Netzteil — Details in Schritt 7 |
 > | v1.4.43 | 2026-11-23 | 2.10: brscan-skey 0.2.4 -> NRestarts=5 (Restart-Loop, 0.2.4 daemonisiert) => Unit auf Type=forking + Restart=on-failure umgestellt; danach brscan-skey -l / NRestarts pruefen — Details in Schritt 7 |
 > | v1.4.42 | 2026-11-23 | 2.10: brscan-skey installiert (Fallback-URL lieferte 0.2.4-1), scantofile.sh->scan.sh, systemd-Service aktiv+enabled; Achtung Restart-Counter (ggf. Type=forking); Tasten-Test erst mit 5V/3A-Netzteil sinnvoll (5W-PSU -> haengt auch der Tastenscan) — Details in 2.10 |
@@ -1413,6 +1414,11 @@ pct list                                   # Uebersicht (Status running?)
 for vmid in 101 102 103 104 105 106 107; do
   pct status $vmid | grep -q running || { echo "CT $vmid gestoppt -> starten oder ueberspringen"; continue; }
   pct snapshot $vmid pre-upgrade-$(date +%F) 2>/dev/null || true
+#   ACHTUNG v1.4.46: pct snapshot kann fehlschlagen ("snapshot feature is not available"),
+#   wenn ein CT ein Volume auf nicht snapshot-faehigem Storage hat (bei uns 3/7 CTs).
+#   Diagnose: pvesm status  +  pct config <vmid> | grep -E 'rootfs|^mp[0-9]+:'
+#   Fallback fuer solche CTs (oder alle): vzdump
+#     vzdump 101 102 103 104 105 106 107 --mode snapshot --storage <BACKUP_STORAGE>
   pct exec $vmid -- bash -c 'DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt update && DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt full-upgrade -y && apt autoremove --purge -y'
   pct reboot $vmid                         # nach glibc/libc-Update empfohlen; Dienste danach checken!
 done
