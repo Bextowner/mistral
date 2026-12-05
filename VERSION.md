@@ -4,8 +4,8 @@
 
 | Dokument | Aktuelle Version | Datei |
 |---|---|---|
-| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.46** | `Home-Lab_Roadmap_Gesamt.pdf` |
-| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.46** | `Home-Lab_Roadmap_Befehle.md` |
+| **Gesamtanleitung (PDF, zum Lesen)** | **v1.4.47** | `Home-Lab_Roadmap_Gesamt.pdf` |
+| Gesamtanleitung (Markdown, Arbeits-/Quellversion) | **v1.4.47** | `Home-Lab_Roadmap_Befehle.md` |
 
 > **Hinweis:** Beide Dateien haben denselben Inhalt – das PDF wird aus dem Markdown erzeugt (`md2pdf.py`). Das frühere, separat gepflegte Übersichts-PDF (`Home-Lab_Roadmap.pdf`, v1.0.0) wurde zugunsten des gemeinsamen Dokuments eingestellt.
 
@@ -45,6 +45,7 @@
 | v1.4.44 | Gesamt (md+pdf) | 2026-11-23 | 2.10: brscan-skey-Service verifiziert OK (NRestarts=0, active, Daemon läuft); `brscan-skey -l` bei USB leer ist normal („USB Not registered“-Quirk) — Taste testen, sobald 5 V/3 A-Netzteil da |
 | v1.4.45 | Gesamt (md+pdf) | 2026-12-04 | NEU 3.7 Wartung: Host-apt aktualisiert nicht die LXC — pro CT via pct exec (Snapshot vorher, Test-CT zuerst, DEBIAN_FRONTEND=noninteractive + NEEDRESTART_MODE=a, pct reboot nach libc); Docker-Images im CT separat (compose pull/up); Host-Kernel-Update → Host-Reboot im Wartungsfenster; Rollback: pct rollback |
 | v1.4.46 | Gesamt (md+pdf) | 2026-12-05 | 3.7: pct snapshot schlägt bei 3/7 CTs fehl („snapshot feature is not available“ — Volume auf nicht snapshot-fähigem Storage); Fallback vzdump --mode snapshot; Diagnose: pvesm status + pct config |
+| v1.4.47 | Gesamt (md+pdf) | 2026-12-05 | 3.7 Ursache: /bulk ist kein registriertes PVE-Storage (pvesm: bulk-backup=dir, fast-lxc=zfspool, local, local-lvm) → CTs 102/103/104/106 mit mp aus /bulk kein pct snapshot; 101/105/107 OK; Fallback: vzdump 102 103 104 106 --mode snapshot --storage bulk-backup |
 | v1.4.32 | Gesamt (md+pdf) | 2026-11-23 | Inventar: ASRock B550M-ITX/ac + Ryzen 7 5700G + 32GB erfasst; Board-USB-C ohne PD -> Scanner braucht AC-Adapter |
 | v1.4.31 | Gesamt (md+pdf) | 2026-11-23 | 2.10: USB-Power-Diagnose ADS-1300 (>=15W noetig, Scan ~9W); Fix AC-Adapter/PD-Port; Mainboard per dmidecode ins Inventar |
 | v1.4.30 | Gesamt (md+pdf) | 2026-11-23 | 2.10: haengendes scanimage -> Power-Cycle (replug), timeout + SANE_USB_WORKAROUND=1, LED-Deutung |

@@ -1,12 +1,13 @@
 # Home-Lab Umstellung: Schritt-für-Schritt-Anleitung mit Befehlen
 
-> **📄 Dokument-Version: v1.4.46** · Stand: 2026-12-05 · Dieses Dokument ist die **aktuellste Version**.
+> **📄 Dokument-Version: v1.4.47** · Stand: 2026-12-05 · Dieses Dokument ist die **aktuellste Version**.
 >
 > ## Änderungshistorie (Changelog)
 >
 > | Version | Datum | Änderungen |
 > |---|---|---|
-> | **v1.4.46 (aktuell)** | 2026-12-05 | 3.7 Hinweis: pct snapshot schlaegt bei manchen CTs fehl ("snapshot feature is not available" — Volume auf nicht snapshot-faehigem Storage; hier 3/7 betroffen) -> Fallback vzdump --mode snapshot; Diagnose: pvesm status + pct config <vmid> — Details in 3.7 |
+> | **v1.4.47 (aktuell)** | 2026-12-05 | 3.7 Ursache geklaert: /bulk ist KEIN registriertes PVE-Storage (pvesm: bulk-backup=dir, fast-lxc=zfs, local, local-lvm) -> CTs mit mp-Bindmount aus /bulk (102,103,104,106) bekommen kein pct snapshot ("not available"); CTs ohne mp (101,105,107) OK. Fallback: vzdump --storage bulk-backup — Details in 3.7 |
+> | v1.4.46 | 2026-12-05 | 3.7 Hinweis: pct snapshot schlaegt bei manchen CTs fehl ("snapshot feature is not available" — Volume auf nicht snapshot-faehigem Storage; hier 3/7 betroffen) -> Fallback vzdump --mode snapshot; Diagnose: pvesm status + pct config <vmid> — Details in 3.7 |
 > | v1.4.45 | 2026-12-04 | NEU 3.7 Wartung: Host-apt aktualisiert NICHT die LXC — Updates pro CT via pct exec (Snapshot vorher, Test-CT zuerst, DEBIAN_FRONTEND=noninteractive + NEEDRESTART_MODE=a, pct reboot nach libc); Docker-Images im CT (Paperless) separat via compose pull/up; Host-Kernel-Update braucht Host-Reboot — Details in 3.7 |
 > | v1.4.44 | 2026-11-23 | 2.10: brscan-skey-Service nach Type=forking OK (NRestarts=0, active, Daemon laeuft); brscan-skey -l bei USB leer = normal ("USB Not registered"-Quirk, Taste funktioniert trotzdem); Tasten-Test weiter abhaengig vom 5V/3A-Netzteil — Details in Schritt 7 |
 > | v1.4.43 | 2026-11-23 | 2.10: brscan-skey 0.2.4 -> NRestarts=5 (Restart-Loop, 0.2.4 daemonisiert) => Unit auf Type=forking + Restart=on-failure umgestellt; danach brscan-skey -l / NRestarts pruefen — Details in Schritt 7 |
@@ -1419,6 +1420,11 @@ for vmid in 101 102 103 104 105 106 107; do
 #   Diagnose: pvesm status  +  pct config <vmid> | grep -E 'rootfs|^mp[0-9]+:'
 #   Fallback fuer solche CTs (oder alle): vzdump
 #     vzdump 101 102 103 104 105 106 107 --mode snapshot --storage <BACKUP_STORAGE>
+#   v1.4.47 Ursache geklaert: /bulk ist KEIN registriertes PVE-Storage
+#     (pvesm status: bulk-backup=dir, fast-lxc=zfspool, local=dir, local-lvm=lvmthin).
+#     CTs mit mp-Bindmount aus /bulk (102,103,104,106) -> pct snapshot "not available";
+#     CTs ohne mp (101,105,107) -> Snapshot OK.
+#     Fallback konkret: vzdump 102 103 104 106 --mode snapshot --storage bulk-backup
   pct exec $vmid -- bash -c 'DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt update && DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt full-upgrade -y && apt autoremove --purge -y'
   pct reboot $vmid                         # nach glibc/libc-Update empfohlen; Dienste danach checken!
 done
